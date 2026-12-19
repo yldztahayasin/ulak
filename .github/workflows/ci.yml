@@ -23,6 +23,8 @@ jobs:
         ports: ["56379:6379"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: Database (PostgreSQL 16 + PostGIS + pgvector, same image as compose)
         run: |
           docker build -t stratos-db:ci infra/db
@@ -53,6 +55,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
