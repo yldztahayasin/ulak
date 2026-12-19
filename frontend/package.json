@@ -1,0 +1,42 @@
+{
+  "name": "stratos-frontend",
+  "private": true,
+  "version": "0.6.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "e2e": "playwright test",
+    "e2e:report": "playwright show-report e2e-report"
+  },
+  "dependencies": {
+    "@protomaps/basemaps": "5.7.2",
+    "@tanstack/react-query": "^5.108.7",
+    "echarts": "^6.1.0",
+    "i18next": "^27.2.13",
+    "lucide-react": "^1.94.0",
+    "maplibre-gl": "^6.22.0",
+    "pmtiles": "4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
+    "react-router-dom": "^7.18.8",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

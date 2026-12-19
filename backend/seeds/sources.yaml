@@ -1,0 +1,1567 @@
+# Source registry seeds. Idempotent by slug; existing rows (admin edits) are never overwritten.
+# status=active only for feeds verified on 2026-12-17 (reachable, robots.txt allows, valid feed).
+# What is stored: headline, feed-provided summary, link and metadata. No full-article scraping.
+# license: operator must review each terms_url before production / redistribution use.
+
+- slug: gdelt_events
+  name: GDELT 2.0 Event Database (15-min export)
+  url: https://www.gdeltproject.org
+  feed_url: http://data.gdeltproject.org/gdeltv2/lastupdate.txt
+  source_type: dataset
+  access_method: csv
+  connector: gdelt_events
+  fetch_interval_minutes: 15
+  rate_limit_per_minute: 30
+  config: {min_articles: 2, max_items: 300, root_codes: ["03", "04", "05", "06", "15", "16", "19"]}
+  license: "GDELT: open, unlimited use with citation of The GDELT Project"
+  terms_url: https://www.gdeltproject.org/about.html#termsofuse
+  status: active
+
+- slug: gdelt_doc_defense
+  name: GDELT DOC 2.0 API — defense query
+  url: https://www.gdeltproject.org
+  feed_url: https://api.gdeltproject.org/api/v2/doc/doc
+  source_type: dataset
+  access_method: rest_api
+  connector: gdelt_doc
+  fetch_interval_minutes: 60
+  rate_limit_per_minute: 6
+  config:
+    query: '("defense agreement" OR "defence agreement" OR "military exercise" OR "defense cooperation" OR "arms deal")'
+    timespan: 2h
+    max_records: 100
+  license: "GDELT: open, unlimited use with citation of The GDELT Project"
+  terms_url: https://www.gdeltproject.org/about.html#termsofuse
+  status: inactive  # API returned HTTP 429 persistently on 2026-12-17; enable after a successful manual test
+
+- slug: un_news_peace_security
+  name: UN News — Peace and Security
+  url: https://news.un.org
+  feed_url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+  source_type: international_org
+  access_method: rss
+  connector: rss
+  language: en
+  is_primary_source: true
+  fetch_interval_minutes: 60
+  license: "UN: see terms of use"
+  terms_url: https://www.un.org/en/about-us/terms-of-use
+  # 200 from host, 404 from the container (TLS-fingerprint CDN filtering suspected). Not circumvented.
+  status: inactive
+
+- slug: defense_news
+  name: Defense News
+  url: https://www.defensenews.com
+  feed_url: https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  fetch_interval_minutes: 60
+  license: "Commercial publisher; headline+summary+link only; review terms"
+  terms_url: https://www.defensenews.com/terms-of-use/
+  status: active
+
+- slug: breaking_defense
+  name: Breaking Defense
+  url: https://breakingdefense.com
+  feed_url: https://breakingdefense.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  fetch_interval_minutes: 60
+  license: "Commercial publisher; headline+summary+link only; review terms"
+  terms_url: https://breakingdefense.com/terms-of-use/
+  status: active
+
+- slug: bbc_world
+  name: BBC News — World
+  url: https://www.bbc.com/news/world
+  feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GB
+  language: en
+  fetch_interval_minutes: 60
+  license: "BBC feeds: personal/non-commercial use terms; review before production"
+  terms_url: https://www.bbc.co.uk/usingthebbc/terms
+  status: active
+
+- slug: aa_en
+  name: Anadolu Agency (EN)
+  url: https://www.aa.com.tr/en
+  feed_url: https://www.aa.com.tr/en/rss/default?cat=guncel
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: en
+  parent_agency: anadolu
+  fetch_interval_minutes: 30
+  license: "Anadolu Ajansı: subscription agency; RSS headlines+summary+link only; review terms"
+  terms_url: https://www.aa.com.tr/en/terms-of-use
+  config:
+    page_image: true  # lead image from the article page's og:image (one extra request per event-linked report)
+  status: active
+
+- slug: aa_tr
+  name: Anadolu Ajansı (TR) — Güncel
+  url: https://www.aa.com.tr/tr
+  feed_url: https://www.aa.com.tr/tr/rss/default?cat=guncel
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  parent_agency: anadolu
+  fetch_interval_minutes: 30
+  license: "Anadolu Ajansı: abonelik esaslı ajans; RSS başlık+özet+bağlantı; koşulları inceleyin"
+  terms_url: https://www.aa.com.tr/tr/kullanim-sartlari
+  config:
+    page_image: true  # lead image from the article page's og:image (one extra request per event-linked report)
+  status: active
+
+- slug: us_dod_news
+  name: U.S. Department of Defense — News
+  url: https://www.defense.gov
+  feed_url: https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  is_primary_source: true
+  fetch_interval_minutes: 60
+  license: "U.S. Government work (generally public domain)"
+  terms_url: https://www.defense.gov/Resources/Privacy-and-Security/
+  status: active
+
+- slug: rand_news
+  name: RAND Corporation — News
+  url: https://www.rand.org
+  feed_url: https://www.rand.org/news/press.xml
+  source_type: think_tank
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  fetch_interval_minutes: 360
+  license: "RAND: see terms"
+  terms_url: https://www.rand.org/about/terms-of-use.html
+  status: active
+
+- slug: dvids_video
+  name: DVIDS — U.S. military video
+  url: https://www.dvidshub.net
+  source_type: government
+  access_method: rest_api
+  connector: dvids
+  country_iso2: US
+  language: en
+  is_primary_source: true
+  fetch_interval_minutes: 60
+  rate_limit_per_minute: 10
+  requires_credentials: true
+  credential_env_var: DVIDS_API_KEY
+  license: "U.S. Government work (public domain); DVIDS API terms: drop assets DVIDS unpublishes"
+  terms_url: https://api.dvidshub.net/docs/tos
+  config:
+    type: video          # search API asset type
+    lookback_days: 3     # from_publishdate window per run (URL dedup makes overlap harmless)
+    max_items: 50        # API maximum per page
+    categories_exclude: [Greetings, Commercials, PSA]
+  status: missing_credentials  # activate in Sources after DVIDS_API_KEY is set in .env
+
+# ---- registered but not active (connector missing, no public feed, access restricted, or key required) ----
+- {slug: reliefweb, name: ReliefWeb, url: https://reliefweb.int, source_type: international_org, access_method: rest_api,
+   connector: reliefweb_api, requires_credentials: true, credential_env_var: RELIEFWEB_APPNAME,
+   license: "ReliefWeb API requires an approved appname", terms_url: https://reliefweb.int/terms-conditions,
+   status: missing_credentials}  # RSS returned HTTP 406 to non-browser clients
+- {slug: acled, name: ACLED, url: https://acleddata.com, source_type: dataset, access_method: rest_api, connector: acled,
+   requires_credentials: true, credential_env_var: ACLED_API_KEY, license: "ACLED terms of use (registration required)",
+   terms_url: https://acleddata.com/terms-of-use/, status: missing_credentials}
+- {slug: nato_news, name: NATO — News, url: https://www.nato.int, source_type: international_org, access_method: scrape,
+   connector: nato_web, is_primary_source: true, status: inactive}  # former RSS URL returns 404; connector not built
+- {slug: eeas_press, name: EU External Action Service — Press, url: https://www.eeas.europa.eu, source_type: international_org,
+   access_method: scrape, connector: eeas_web, is_primary_source: true, status: inactive}
+# upload only (no connector): gives uploaded Commission documents their primary-source standing
+- {slug: european_commission, name: European Commission, url: https://ec.europa.eu, source_type: international_org,
+   access_method: manual_upload, connector: manual, is_primary_source: true,
+   license: "CC BY 4.0 (Commission reuse policy, unless stated otherwise)", status: inactive}
+- {slug: tr_msb, name: T.C. Millî Savunma Bakanlığı, url: https://www.msb.gov.tr, source_type: government, access_method: scrape,
+   connector: msb_web, country_iso2: TR, language: tr, is_primary_source: true, status: inactive}  # /rss is not a feed
+- {slug: tr_ssb, name: Savunma Sanayii Başkanlığı, url: https://www.ssb.gov.tr, source_type: government, access_method: scrape,
+   connector: ssb_web, country_iso2: TR, language: tr, is_primary_source: true, status: inactive}
+- {slug: csis, name: CSIS — Analysis, url: https://www.csis.org, source_type: think_tank, access_method: rss, connector: rss,
+   feed_url: https://www.csis.org/analysis/feed, country_iso2: US, language: en, status: inactive}  # HTTP 403 to bots
+- {slug: reuters, name: Reuters, url: https://www.reuters.com, source_type: news_agency, access_method: rest_api,
+   connector: reuters_api, requires_credentials: true, credential_env_var: REUTERS_API_KEY, parent_agency: reuters,
+   license: "Commercial licence required", status: missing_credentials}
+- {slug: janes, name: Janes, url: https://www.janes.com, source_type: news_outlet, access_method: rest_api, connector: janes_api,
+   requires_credentials: true, credential_env_var: JANES_API_KEY, license: "Paid subscription", status: missing_credentials}
+- {slug: iiss, name: IISS, url: https://www.iiss.org, source_type: think_tank, access_method: scrape, connector: iiss_web, status: inactive}
+- {slug: sipri_arms_transfers, name: SIPRI Arms Transfers Database, url: https://www.sipri.org/databases/armstransfers,
+   source_type: dataset, access_method: manual_upload, connector: sipri_import,
+   license: "SIPRI: free for non-commercial research with attribution", status: inactive}
+
+# ---- 2026-12-17: sites from the user's list (HABER LİNKLERİ.docx); feeds found by robots-respecting discovery.
+# config.prefilter=strategic: general-news feeds, keyword pre-filter before the LLM (app/domain/prefilter.py).
+# Inactive entries: no usable feed or the site refuses automated clients (not bypassed); reason in config.inactive_reason.
+# Not added at all: X/Facebook accounts (need authenticated API), Telegram channels (no connector),
+# live front-line maps/strike trackers and position-tracking channels (hard limits), single live-blog pages.
+- slug: birlik_gazetesi
+  name: Birlik Gazetesi (Batı Trakya)
+  url: https://birlikgazetesi.org
+  feed_url: https://birlikgazetesi.org/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: enoplos_gr
+  name: Enoplos
+  url: https://www.enoplos.gr
+  feed_url: https://www.enoplos.gr/feeds/posts/default
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: onalert_gr
+  name: OnAlert
+  url: https://www.onalert.gr
+  feed_url: https://www.onalert.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: defencereview_gr
+  name: Defence Review (GR)
+  url: https://defencereview.gr
+  feed_url: https://defencereview.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: veteranos_gr
+  name: Veteranos
+  url: https://veteranos.gr
+  feed_url: https://veteranos.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: doureios
+  name: Doureios Ippos
+  url: https://doureios.com
+  feed_url: https://doureios.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: kranos_gr
+  name: Kranos
+  url: https://www.kranosgr.com
+  feed_url: https://www.kranosgr.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: pentapostagma
+  name: Pentapostagma
+  url: https://www.pentapostagma.gr
+  feed_url: https://www.pentapostagma.gr/rss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: greekreporter_military
+  name: Greek Reporter — Military
+  url: https://greekreporter.com/politics/military/
+  feed_url: https://greekreporter.com/politics/military/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: en
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: thedefensepost
+  name: The Defense Post
+  url: https://thedefensepost.com
+  feed_url: https://thedefensepost.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  language: en
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: evros_news_army
+  name: Evros News — Ordu
+  url: https://www.evros-news.gr/category/army/
+  feed_url: https://www.evros-news.gr/category/army/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: staratalogia
+  name: Stratalogia
+  url: https://www.staratalogia.gr
+  feed_url: https://www.staratalogia.gr/feeds/posts/default
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: amyna_news
+  name: Amyna News
+  url: https://amyna.news
+  feed_url: https://amyna.news/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: hellenic_navy
+  name: Hellenic Navy (Yunan Deniz Kuvvetleri)
+  url: https://hellenicnavy.gr/en/
+  feed_url: https://hellenicnavy.gr/en/feed/
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: en
+  fetch_interval_minutes: 60
+  is_primary_source: true
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: voicels
+  name: VoiceLS (Sahil Güvenlik)
+  url: https://www.voicels.gr
+  feed_url: https://www.voicels.gr/feeds/posts/default
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: army_news_gr
+  name: Army-News.gr
+  url: https://army-news.gr
+  feed_url: https://army-news.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: huffingtonpost_gr
+  name: HuffPost Greece
+  url: https://www.huffingtonpost.gr
+  feed_url: https://www.huffingtonpost.gr/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: flight_com_gr
+  name: Flight.com.gr
+  url: https://flight.com.gr
+  feed_url: https://flight.com.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: armyvoice
+  name: ArmyVoice
+  url: https://armyvoice.gr
+  feed_url: https://armyvoice.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: dimokratia
+  name: Dimokratia
+  url: https://www.dimokratia.gr
+  feed_url: https://www.dimokratia.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: armynews_gr
+  name: ArmyNews.gr
+  url: https://armynews.gr
+  feed_url: https://armynews.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: protothema
+  name: Proto Thema
+  url: https://www.protothema.gr
+  feed_url: https://www.protothema.gr/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: ertnews
+  name: ERT News
+  url: https://www.ertnews.gr
+  feed_url: https://www.ertnews.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: ert
+  reliability_notes:
+    affiliation: Greek public broadcaster (ERT)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: evros24
+  name: Evros24
+  url: https://www.evros24.gr
+  feed_url: https://www.evros24.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: zougla_amyna
+  name: Zougla — Άμυνα
+  url: https://www.zougla.gr/tag/άμυνα/
+  feed_url: https://www.zougla.gr/tag/%CE%AC%CE%BC%CF%85%CE%BD%CE%B1/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: newsbreak_defense
+  name: Newsbreak — Jeopolitik/Savunma
+  url: https://www.newsbreak.gr/geopolitiki-amyna/
+  feed_url: https://www.newsbreak.gr/geopolitiki-amyna/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: naftemporiki_army
+  name: Naftemporiki — Kara Kuvvetleri
+  url: https://www.naftemporiki.gr/tag/stratos-xiras/
+  feed_url: https://www.naftemporiki.gr/tag/stratos-xiras/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: flash_gr
+  name: Flash.gr
+  url: https://www.flash.gr
+  feed_url: https://www.flash.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: newsbomb_stratos
+  name: Newsbomb — Ordu
+  url: https://www.newsbomb.gr/tag/stratos
+  feed_url: https://www.newsbomb.gr/tag/stratos?format=feed&type=rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: ieidiseis
+  name: iEidiseis
+  url: https://www.ieidiseis.gr
+  feed_url: https://www.ieidiseis.gr/news?format=feed
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: iefimerida_stratos
+  name: iefimerida — Ordu
+  url: https://www.iefimerida.gr/tag/stratos
+  feed_url: https://www.iefimerida.gr/taxonomy/term/3948/feed
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: eleftheria_ellada
+  name: Eleftheria — Yunanistan
+  url: https://www.eleftheria.gr/ellada/
+  feed_url: https://www.eleftheria.gr/category/ellada/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: kontranews
+  name: Kontra News
+  url: https://www.kontranews.gr
+  feed_url: https://www.kontranews.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: efsyn
+  name: Efimerida ton Syntakton
+  url: https://www.efsyn.gr
+  feed_url: https://www.efsyn.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: documentonews
+  name: Documento
+  url: https://www.documentonews.gr
+  feed_url: https://www.documentonews.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: avgi
+  name: Avgi
+  url: https://www.avgi.gr
+  feed_url: https://www.avgi.gr/rss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: neostrategy_defense
+  name: NeoStrategy — Savunma
+  url: https://neostrategy.gr/category/defense/
+  feed_url: https://neostrategy.gr/category/defense/feed/
+  source_type: think_tank
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: tanea
+  name: Ta Nea
+  url: https://www.tanea.gr
+  feed_url: https://www.tanea.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: alexpolisonline
+  name: AlexpolisOnline
+  url: https://www.alexpolisonline.com
+  feed_url: https://www.alexpolisonline.com/feeds/posts/default
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: pameevro
+  name: Pame Evro
+  url: https://pameevro.gr
+  feed_url: https://pameevro.gr/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: armymedia_bg
+  name: Armymedia (Bulgaristan Savunma Bakanlığı)
+  url: https://armymedia.bg
+  feed_url: https://armymedia.bg/feed/
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  fetch_interval_minutes: 60
+  is_primary_source: true
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: 24chasa
+  name: 24 Chasa
+  url: https://www.24chasa.bg
+  feed_url: https://www.24chasa.bg/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: segabg
+  name: Sega
+  url: https://www.segabg.com
+  feed_url: https://www.segabg.com/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: bnr_tr
+  name: BNR Türkçe (Bulgar Ulusal Radyosu)
+  url: https://bnrnews.bg/tr
+  feed_url: https://bnrnews.bg/api/rss/tr
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: bnr
+  reliability_notes:
+    affiliation: Bulgarian National Radio (public broadcaster)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: sofiaglobe
+  name: The Sofia Globe
+  url: https://sofiaglobe.com
+  feed_url: https://sofiaglobe.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: en
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: philenews
+  name: Phileleftheros
+  url: https://www.philenews.com
+  feed_url: https://www.philenews.com/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: CY
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: onisilos
+  name: Onisilos
+  url: https://www.onisilos.gr
+  feed_url: https://www.onisilos.gr/?feed=rss2
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: CY
+  language: el
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: cyprus_mail
+  name: Cyprus Mail — Cyprus
+  url: https://cyprus-mail.com/category/cyprus
+  feed_url: https://cyprus-mail.com/category/cyprus/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: CY
+  language: en
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: politis_cy
+  name: Politis
+  url: https://www.politis.com.cy
+  feed_url: https://www.politis.com.cy/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: CY
+  language: el
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: clashreport
+  name: Clash Report
+  url: https://clashreport.com
+  feed_url: https://clashreport.com/rss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  language: en
+  fetch_interval_minutes: 60
+  reliability_notes:
+    affiliation: OSINT news aggregator; many items derived from social-media reports, often unconfirmed
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: aljazeera_en
+  name: Al Jazeera English
+  url: https://www.aljazeera.com
+  feed_url: https://www.aljazeera.com/xml/rss/all.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: QA
+  language: en
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  reliability_notes:
+    affiliation: funded by the State of Qatar
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: euronews_tr
+  name: Euronews Türkçe
+  url: https://tr.euronews.com
+  feed_url: https://tr.euronews.com/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: indyturk
+  name: Independent Türkçe
+  url: https://www.indyturk.com
+  feed_url: https://www.indyturk.com/rss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: guardian_europe
+  name: The Guardian — Europe
+  url: https://www.theguardian.com/world/europe-news
+  feed_url: https://www.theguardian.com/world/europe-news/rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GB
+  language: en
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: bbc_turkce
+  name: BBC Türkçe
+  url: https://www.bbc.com/turkce
+  feed_url: https://www.bbc.com/turkce/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GB
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: bbc
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: aawsat_tr
+  name: Şark'ul Avsat Türkçe
+  url: https://turkish.aawsat.com
+  feed_url: https://turkish.aawsat.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: SA
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  reliability_notes:
+    affiliation: Saudi-owned (SRMG)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: sputnik_tr
+  name: Anlatılanın Ötesi (Sputnik Türkiye)
+  url: https://anlatilaninotesi.com.tr
+  feed_url: https://anlatilaninotesi.com.tr/export/rss2/archive/index.xml
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: RU
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  parent_agency: rossiya_segodnya
+  reliability_notes:
+    affiliation: Russian state media (Rossiya Segodnya / Sputnik)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: sondakika
+  name: Sondakika.com
+  url: https://www.sondakika.com
+  feed_url: http://rss.sondakika.com/rss.asp
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  reliability_notes:
+    affiliation: aggregator republishing agency copy (AA, DHA, IHA); syndication detection applies
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: mepanews
+  name: MEPA News
+  url: https://www.mepanews.com
+  feed_url: https://www.mepanews.com/service/rss.php
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: sana_tr
+  name: SANA Türkçe
+  url: https://sana.sy/tr/
+  feed_url: https://sana.sy/tr/feed/
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: SY
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: sana
+  reliability_notes:
+    affiliation: Syrian state news agency
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: palinfo_tr
+  name: Filistin Enformasyon Merkezi (PALINFO) Türkçe
+  url: https://turkish.palinfo.com
+  feed_url: https://turkish.palinfo.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: PS
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  reliability_notes:
+    affiliation: Palestinian Information Center; widely reported as Hamas-affiliated
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: ortadoguhaber
+  name: Ortadoğu Haber
+  url: https://www.ortadoguhaber.com
+  feed_url: https://www.ortadoguhaber.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: m5dergi
+  name: M5 Dergi
+  url: https://m5dergi.com
+  feed_url: https://m5dergi.com/feed/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: unian
+  name: UNIAN
+  url: https://www.unian.net
+  feed_url: https://www.unian.net/feed/
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: UA
+  language: ru
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: trthaber
+  name: TRT Haber — Son Dakika
+  url: https://www.trthaber.com
+  feed_url: https://www.trthaber.com/sondakika_articles.rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: trt
+  reliability_notes:
+    affiliation: Turkish public broadcaster (TRT)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: ntv_dunya
+  name: NTV — Dünya
+  url: https://www.ntv.com.tr/dunya
+  feed_url: https://www.ntv.com.tr/dunya.rss
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: hurriyet_dunya
+  name: Hürriyet — Dünya
+  url: https://www.hurriyet.com.tr/dunya/
+  feed_url: https://www.hurriyet.com.tr/rss/dunya
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: milliyet_dunya
+  name: Milliyet — Dünya
+  url: https://www.milliyet.com.tr/dunya/
+  feed_url: https://www.milliyet.com.tr/rss/rssnew/dunyarss.xml
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: dw_tr
+  name: DW Türkçe
+  url: https://www.dw.com/tr
+  feed_url: https://rss.dw.com/rdf/rss-tur-all
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: DE
+  language: tr
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+  parent_agency: dw
+  reliability_notes:
+    affiliation: German public international broadcaster (Deutsche Welle)
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: tass
+  name: TASS
+  url: https://tass.com
+  feed_url: https://tass.com/rss/v2.xml
+  source_type: news_agency
+  access_method: rss
+  connector: rss
+  country_iso2: RU
+  language: en
+  fetch_interval_minutes: 60
+  config:
+    prefilter: strategic
+    max_items: 50
+  parent_agency: tass
+  reliability_notes:
+    affiliation: Russian state news agency
+  license: Publisher content; headline+summary+link via public RSS; review terms
+  status: active
+- slug: defence_point_gr
+  name: Defence Point
+  url: https://www.defence-point.gr
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: ekathimerini_defense
+  name: eKathimerini — Defense
+  url: https://www.ekathimerini.com/tag/defense/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: en
+  config:
+    inactive_reason: robots.txt disallows feeds
+  status: inactive
+- slug: kathimerini_amyna
+  name: Kathimerini — Άμυνα
+  url: https://www.kathimerini.gr/politics/amyna/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: robots.txt disallows feeds
+  status: inactive
+- slug: mod_mil_gr
+  name: Yunanistan Milli Savunma Bakanlığı
+  url: https://www.mod.mil.gr
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: geetha_mil_gr
+  name: Yunan Genelkurmayı (ΓΕΕΘΑ)
+  url: https://geetha.mil.gr
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: haf_gr
+  name: Yunan Hava Kuvvetleri
+  url: https://www.haf.gr
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: presidency_gr
+  name: Yunanistan Cumhurbaşkanlığı
+  url: https://www.presidency.gr
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: nemesishd
+  name: NemesisHD
+  url: https://nemesishd.gr
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: hellasjournal
+  name: Hellas Journal
+  url: https://hellasjournal.com/category/amina-energia/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: militaire_gr
+  name: Militaire
+  url: https://www.militaire.gr/eidiseis-amyna/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: topics_gr
+  name: Topics.gr
+  url: https://www.topics.gr/ellada/ellhnikos-stratos/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: newsbeast_gr
+  name: Newsbeast
+  url: https://www.newsbeast.gr/tag/ellinikos-stratos
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: imerisia_gr
+  name: Imerisia
+  url: https://www.imerisia.gr/stratos
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: geostratigika
+  name: Geostratigika
+  url: https://www.geostratigika.gr/category/exoplistika/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: DNS resolution failed (2026-12-17)
+  status: inactive
+- slug: e_evros
+  name: e-Evros
+  url: https://www.e-evros.gr
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: pronews_gr
+  name: Pronews — Άμυνα
+  url: https://www.pronews.gr/category/amyna-asfaleia/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: no RSS feed found (feed URLs answer errors)
+  status: inactive
+- slug: armyrecognition
+  name: Army Recognition
+  url: https://www.armyrecognition.com
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BE
+  language: en
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: defencenet_gr
+  name: Defencenet
+  url: https://www.defencenet.gr/category/ypetha/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: news247_gr
+  name: News247
+  url: https://www.news247.gr/tag/stratos/
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: gnomionline
+  name: Gnomi Online
+  url: https://www.gnomionline.gr
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: GR
+  language: el
+  config:
+    inactive_reason: bot-challenge page (not bypassed)
+  status: inactive
+- slug: mod_bg
+  name: Bulgaristan Savunma Bakanlığı
+  url: https://www.mod.bg
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: landforce_bg
+  name: Bulgaristan Kara Kuvvetleri
+  url: https://landforce.armf.bg
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: TLS error (2026-12-17)
+  status: inactive
+- slug: dis_mod_bg
+  name: Bulgaristan Savunma Enformasyon Servisi
+  url: https://dis.mod.bg/Article
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: page larger than 10 MB limit; no feed
+  status: inactive
+- slug: comd_bg
+  name: Bulgaristan Ortak Komuta
+  url: https://www.comd.bg/bg/news
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: TLS certificate error (2026-12-17)
+  status: inactive
+- slug: bta_bg
+  name: BTA (Bulgar Haber Ajansı)
+  url: https://www.bta.bg
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: bulgarianmilitary
+  name: BulgarianMilitary.com
+  url: https://bulgarianmilitary.com
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: en
+  config:
+    inactive_reason: DNS resolution failed (2026-12-17)
+  status: inactive
+- slug: pan_bg
+  name: Pan.bg
+  url: https://pan.bg
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: BG
+  language: bg
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: gov_cy_defence
+  name: GKRY Savunma Bakanlığı / Ulusal Muhafız
+  url: https://www.gov.cy/amyna/
+  source_type: government
+  access_method: rss
+  connector: rss
+  country_iso2: CY
+  language: el
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: isw
+  name: Institute for the Study of War
+  url: https://understandingwar.org
+  source_type: think_tank
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: critical_threats
+  name: Critical Threats (AEI)
+  url: https://www.criticalthreats.org
+  source_type: think_tank
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: apnews
+  name: AP News
+  url: https://apnews.com
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: US
+  language: en
+  config:
+    inactive_reason: HTTP 403 to automated clients
+  status: inactive
+- slug: ilkha
+  name: İLKHA
+  url: https://ilkha.com
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: TR
+  language: tr
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: united24media
+  name: United24 Media
+  url: https://united24media.com
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: UA
+  language: en
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive
+- slug: rudaw_tr
+  name: Rudaw Türkçe
+  url: https://www.rudaw.net/turkish
+  source_type: news_outlet
+  access_method: rss
+  connector: rss
+  country_iso2: IQ
+  language: tr
+  config:
+    inactive_reason: no RSS feed found
+  status: inactive

@@ -1,0 +1,300 @@
+import { fileURLToPath } from "node:url";
+/**
+ * Write flows. Run ONLY against the separate E2E stack (py -3.12 scripts/e2e_stack.py), never the
+ * live one: skipped unless E2E_WRITE=1 and seeded fixtures exist, and refused on the live UI port.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { expect, login, test } from "./fixtures";
+
+type Fx = {
+  run: string;
+  split_event_id: string;
+  contradiction_event_id: string;
+  shadow_event_id: string;
+  candidate_accept: { id: number; event_a: string; event_b: string };
+  candidate_reject: { id: number; event_a: string; event_b: string };
+  viewer: { email: string; password: string };
+  safety_area: string;
+  safety_place: string;
+};
+
+const enabled = process.env.E2E_WRITE === "1" && !!process.env.E2E_FIXTURES && existsSync(process.env.E2E_FIXTURES);
+const fx: Fx = enabled ? JSON.parse(readFileSync(process.env.E2E_FIXTURES!, "utf-8")) : ({} as Fx);
+
+test.describe("write flows (E2E stack only)", () => {
+  test.skip(!enabled, "write flows run only on the E2E stack (scripts/e2e_stack.py)");
+  test.beforeAll(({ baseURL }) => {
+    if (new URL(baseURL!).port === "8090") throw new Error("refusing to run write tests against the live stack");
+  });
+
+  test("upload a document, see it queued; duplicates and unsupported files are refused", async ({ page, watch }) => {
+    watch.expectStatus.add(409).add(422); // provoked below
+    await login(page);
+    await page.getByRole("link", { name: "Belgeler" }).click();
+    const title = `E2E brief ${fx.run} ${Date.now()}`;
+    const body = `${title}\n\nTürkiye and Italy held defence industry talks in Rome. Officials said a framework would follow.`;
+    const file = { name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from(body, "utf-8") };
+    await page.locator('input[type="file"]').setInputFiles(file);
+    await page.getByLabel("Başlık").fill(title);
+    await page.getByRole("button", { name: "Yükle" }).click();
+    await expect(page.getByText(/Yüklendi: TEXT/)).toBeVisible();
+    const row = page.locator("tr", { hasText: title });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Sırada");
+
+    await page.locator('input[type="file"]').setInputFiles(file);
+    await page.getByRole("button", { name: "Yükle" }).click();
+    await expect(page.getByText("Bu belge (veya bağlantı) zaten sistemde.")).toBeVisible();
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "photo.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0]),
+    });
+    await page.getByRole("button", { name: "Yükle" }).click();
+    await expect(page.getByText(/Desteklenmeyen dosya/)).toBeVisible();
+  });
+
+  test("create a report and download it as JSON and PDF", async ({ page }) => {
+    await login(page);
+    await page.goto("/reports");
+    const created = page.waitForResponse((r) => r.url().endsWith("/api/v1/reports") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Rapor oluştur" }).click();
+    expect((await created).status()).toBe(201);
+    await page.waitForLoadState("networkidle"); // list refetched; newest report first
+
+    const [json] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: /^\s*json\s*$/i }).first().click(),
+    ]);
+    const content = JSON.parse(readFileSync((await json.path())!, "utf-8"));
+    expect(content).toHaveProperty("events");
+    const [pdf] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: /^\s*pdf\s*$/i }).first().click(),
+    ]);
+    expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  test("save a filter, subscribe, delete", async ({ page }) => {
+    await login(page);
+    const name = `e2e-filter-${fx.run}-${Date.now()}`;
+    await page.getByPlaceholder("Filtre adı").fill(name);
+    await page.getByRole("button", { name: "Mevcut filtreyi kaydet" }).click();
+    const item = page.locator("div", { has: page.getByRole("button", { name }) }).last();
+    await expect(page.getByRole("button", { name })).toBeVisible();
+    await item.getByRole("button", { name: /Abone ol/ }).click();
+    await expect(item.getByRole("button", { name: "Aboneliği kapat" })).toBeVisible();
+    await item.getByRole("button", { name: "Sil" }).click();
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  });
+
+  for (const decision of ["accept", "reject"] as const) {
+    test(`review candidate: ${decision}`, async ({ page }) => {
+      const c = fx[`candidate_${decision}`];
+      await login(page);
+      await page.goto("/verification");
+      await page.getByRole("button", { name: "Aday eşleşmeler" }).click();
+      const card = page.locator("div.rounded-lg", { has: page.locator(`a[href="/events/${c.event_b}"]`) });
+      await expect(card).toBeVisible();
+      await card.getByPlaceholder(/Not/).fill(`e2e ${decision}`);
+      await card.getByRole("button", { name: decision === "accept" ? "Evet, birleştir" : "Hayır, farklı olaylar" }).click();
+      await expect(card).toHaveCount(0);
+      // the decision is stored: merged event now points at the kept one / pair is no longer a candidate
+      await page.goto(`/events/${c.event_b}`);
+      await expect(page.locator("h1")).toBeVisible();
+    });
+  }
+
+  test("dismiss and reopen a contradiction", async ({ page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.contradiction_event_id}`);
+    await page.getByRole("button", { name: "Yok say" }).first().click();
+    await expect(page.getByRole("button", { name: "Yeniden aç" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Yeniden aç" }).first().click();
+    await expect(page.getByRole("button", { name: "Yok say" }).first()).toBeVisible();
+  });
+
+  test("lead image is shown from our own origin with attribution", async ({ page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.split_event_id}`);
+    const img = page.locator("figure img");
+    await expect(img).toBeVisible();
+    expect(await img.getAttribute("src")).toMatch(/^blob:/); // fetched same-origin, never the publisher's URL
+    await expect(page.locator("figcaption")).toContainText("hakları yayımcıya aittir");
+    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
+  });
+
+  test("image location suggestions: reviewers may ask, viewers only read", async ({ browser, page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.split_event_id}`);
+    const panel = page.getByTestId("media-geo");
+    await expect(panel).toContainText("Konum yalnız siz bir öneriyi onaylayınca eklenir"); // nothing is placed without approval
+    await expect(panel.getByRole("button", { name: "Konum önerisi al" }).first()).toBeVisible();
+    const ctx = await browser.newContext();
+    const viewer = await ctx.newPage();
+    await login(viewer, fx.viewer);
+    await viewer.goto(`/events/${fx.split_event_id}`);
+    await expect(viewer.getByTestId("media-geo")).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "Konum önerisi al" })).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test("shadow check: verdicts for suggested places, no coordinates", async ({ page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.shadow_event_id}`);
+    const panel = page.getByTestId("media-geo");
+    await expect(panel.getByTestId("country-hints")).toContainText("IT 0.41");
+    await expect(panel.getByTestId("country-hints")).toContainText("olasılık değildir");
+    await panel.getByRole("button", { name: "Gölge denetimi" }).click();
+    const box = page.getByTestId("shadow-check");
+    await box.getByLabel("Çekim zamanı (UTC)").fill("2026-12-21T11:10");
+    await box.getByLabel("Nesne yüksekliği").fill("1");
+    await box.getByLabel("Gölge uzunluğu").fill("2.175"); // ~24.7° sun: Etestville (41.9N) around solar noon
+    const res = page.waitForResponse((r) => r.url().includes("/shadow-check"));
+    await box.getByRole("button", { name: "Denetle" }).click();
+    const body = await (await res).text();
+    expect(body).not.toMatch(/"(lat|lon|latitude|longitude|coordinates)"/);
+    await expect(box).toContainText("Etestville uyumlu");
+    await expect(box).toContainText("IT (1/1)");
+  });
+
+  test("analyst attaches an image: EXIF read on upload, queued for suggestions", async ({ page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.split_event_id}`);
+    const panel = page.getByTestId("media-geo");
+    await panel.getByLabel("Görsel dosyası").setInputFiles(fileURLToPath(new URL("./fixtures-upload.png", import.meta.url)));
+    await panel.getByPlaceholder("Not (nereden geldi?)").fill("e2e upload");
+    await panel.getByRole("button", { name: "Ekle ve öneri al" }).click();
+    const item = page.getByTestId("media-geo-upload").last();
+    await expect(item).toContainText("e2e upload");
+    await expect(item).toContainText("EXIF bilgisi yok");
+    await expect(item.locator("img")).toHaveAttribute("src", /^blob:/);
+  });
+
+  test("video report: badge in the list, filter, external watch link (never embedded)", async ({ page }) => {
+    await login(page);
+    const req = page.waitForRequest((r) => r.url().includes("/api/v1/events?") && r.url().includes("has_video=true"));
+    await page.getByLabel("Yalnız videolu haberler").check();
+    await req;
+    await expect(page.getByText("Video", { exact: true }).first()).toBeVisible();
+    await page.goto(`/events/${fx.split_event_id}`);
+    const link = page.getByRole("link", { name: /Videoyu .* izle/ });
+    await expect(link).toHaveAttribute("href", `https://split-${fx.run}.test/video`);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    await expect(page.getByText("1:15")).toBeVisible();
+    await expect(page.locator("iframe, video")).toHaveCount(0);
+  });
+
+  test("YouTube video in offline mode: link only, no player, nothing external", async ({ page }) => {
+    // the E2E stack runs with STRATOS_MODE=offline: the API sends no embed id, so no Play button exists
+    await login(page);
+    await page.goto(`/events/${fx.contradiction_event_id}`);
+    const link = page.getByRole("link", { name: /YouTube sayfasında izle/ });
+    await expect(link).toHaveAttribute("href", "https://www.youtube.com/watch?v=AbCdEfGhIj0");
+    await expect(page.getByRole("button", { name: "Oynat" })).toHaveCount(0);
+    await expect(page.locator("iframe, video")).toHaveCount(0); // the fixture also fails on any external request
+  });
+
+  test("split a merged event into two", async ({ page }) => {
+    await login(page);
+    await page.goto(`/events/${fx.split_event_id}`);
+    const boxes = page.locator('input[type="checkbox"].mt-1');
+    await expect(boxes).toHaveCount(2);
+    await boxes.nth(1).check();
+    await page.getByRole("button", { name: "Seçili kaynakları ayrı olaya ayır" }).click();
+    await expect(page).not.toHaveURL(new RegExp(fx.split_event_id));
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    await page.goto(`/events/${fx.split_event_id}`);
+    await expect(page.locator('input[type="checkbox"].mt-1')).toHaveCount(0); // one source left
+  });
+
+  test("viewer adds, pauses and deletes a watch zone; trip check of the province", async ({ page }) => {
+    await login(page, fx.viewer);
+    await page.getByRole("link", { name: "Güvenlik" }).click();
+    await page.getByLabel("Yer ara").fill(fx.safety_place);
+    const results = page.getByTestId("search-results");
+    await expect(results).toContainText(fx.safety_place);
+    await results.getByRole("button", { name: "Kontrol et" }).first().click();
+    await expect(page.getByText(`Seyahat kontrolü: ${fx.safety_area}`)).toBeVisible();
+    const created = page.waitForResponse((r) => r.url().endsWith("/api/v1/safety/watch-zones") && r.request().method() === "POST");
+    await results.getByRole("button", { name: "İzle" }).first().click();
+    expect((await created).status()).toBe(201);
+    const zones = page.getByTestId("watch-zones");
+    const row = zones.locator("li", { hasText: `${fx.safety_place} +25 km` });
+    await expect(row).toBeVisible();
+    await row.getByLabel("Etkin").uncheck();
+    await expect(row.getByLabel("Etkin")).not.toBeChecked();
+    await row.getByRole("button", { name: "Sil" }).click();
+    await expect(row).toHaveCount(0);
+  });
+
+  test("admin changes the country priority of the queue; it survives a reload", async ({ page }) => {
+    await login(page);
+    await page.goto("/queue");
+    const panel = page.locator("section", { has: page.getByTestId("queue-priority") });
+    const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/v1/queue/priority") && r.request().method() === "PUT");
+    await panel.getByRole("button", { name: "Varsayılanlar" }).click();
+    const group = page.getByTestId("priority-group-neighbours");
+    await group.getByLabel("Komşular grubuna ülke ekle").selectOption("JP");
+    await group.getByLabel("Ağırlık").fill("60");
+    await expect(panel.getByText("Kaydedilmedi")).toBeVisible();
+    let put = saved();
+    await panel.getByRole("button", { name: "Kaydet" }).click();
+    expect((await put).status()).toBe(200);
+    await page.reload();
+    await expect(group.getByRole("button", { name: "Japonya ülkesini çıkar" })).toBeVisible();
+    await expect(group.getByLabel("Ağırlık")).toHaveValue("60");
+    await panel.getByRole("button", { name: "Varsayılanlar" }).click();
+    put = saved();
+    await panel.getByRole("button", { name: "Kaydet" }).click();
+    expect((await put).status()).toBe(200);
+    await expect(group.getByRole("button", { name: "Japonya ülkesini çıkar" })).toHaveCount(0);
+  });
+
+  test("viewer cannot upload or review", async ({ page }) => {
+    await login(page, fx.viewer);
+    await expect(page.getByRole("link", { name: "Belgeler" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Kuyruk", exact: true })).toHaveCount(0);
+    await page.goto("/queue");
+    await expect(page.getByText("Bu sayfa yalnız yöneticilere açıktır.")).toBeVisible();
+    await page.goto("/verification");
+    await page.getByRole("button", { name: "Aday eşleşmeler" }).click();
+    await expect(page.getByText("İşlem için inceleme yetkisi gerekir.").first()).toBeVisible();
+  });
+
+  test("admin creates a user; the user signs in and changes their own password", async ({ browser, page }) => {
+    const email = `analyst-${fx.run}-${Date.now()}@e2e.test`;
+    const first = `first passphrase ${fx.run} ${Date.now()}`;
+    const second = `second passphrase ${fx.run} ${Date.now()}`;
+    await login(page);
+    await page.goto("/users");
+    await page.getByLabel("E-posta").fill(email);
+    await page.getByLabel("İlk parola").fill(first);
+    await page.getByLabel("Analist").first().check();
+    await page.getByRole("button", { name: "Oluştur" }).click();
+    const row = page.locator(`tr[data-email="${email}"]`);
+    await expect(row).toBeVisible();
+    await expect(row.getByLabel(`${email} analyst`)).toBeChecked();
+    await expect(row.getByLabel(`${email} viewer`)).toBeChecked();
+
+    const ctx = await browser.newContext();
+    const other = await ctx.newPage();
+    await login(other, { email, password: first });
+    await expect(other.getByRole("link", { name: "Belgeler" })).toBeVisible(); // analyst may upload
+    await expect(other.getByRole("link", { name: "Kullanıcılar" })).toHaveCount(0);
+    await other.getByRole("link", { name: email }).click();
+    await other.getByLabel("Mevcut parola").fill(first);
+    await other.getByLabel("Yeni parola", { exact: true }).fill(second);
+    await other.getByLabel("Yeni parola (tekrar)").fill(second);
+    await other.getByRole("button", { name: "Parolayı değiştir" }).click();
+    await expect(other.locator('input[type="password"]').first()).toBeVisible(); // signed out
+    await login(other, { email, password: second });
+    await ctx.close();
+
+    // admin disables the account; the row shows it
+    await row.getByRole("button", { name: "Devre dışı bırak" }).click();
+    await expect(row).toContainText("Devre dışı");
+  });
+});

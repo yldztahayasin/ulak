@@ -1,0 +1,32 @@
+groups:
+  - name: stratos
+    rules:
+      - alert: StratosApiDown
+        expr: up{job="stratos-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Haberci API is not answering /metrics"}
+      - alert: StratosCollectorFailing
+        expr: stratos_metrics_collector_up == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Metrics cannot read {{ $labels.source }}"}
+      - alert: StratosSourceStale
+        expr: stratos_source_seconds_since_success > 6 * 3600
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "No successful fetch from {{ $labels.source }} for 6 hours"}
+      - alert: StratosAiBacklog
+        expr: stratos_celery_queue_length{queue="ai"} > 200
+        for: 30m
+        labels: {severity: warning}
+        annotations: {summary: "AI queue backlog above 200 tasks for 30 minutes"}
+      - alert: StratosApiErrors
+        expr: sum(rate(stratos_http_requests_total{status=~"5.."}[5m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "API returns 5xx responses"}
+      - alert: StratosLoginAttack
+        expr: sum(increase(stratos_login_failures_total[15m])) > 50
+        labels: {severity: warning}
+        annotations: {summary: "Many failed logins in 15 minutes"}

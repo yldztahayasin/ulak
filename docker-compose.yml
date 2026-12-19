@@ -1,0 +1,228 @@
+name: stratos
+
+x-backend: &backend
+  image: stratos-backend:dev
+  build:
+    context: ./backend
+  env_file: ${STRATOS_ENV_FILE:-.env}   # E2E stack: .env.e2e (scripts/e2e-stack.ps1)
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+    # Campus-only LLM API: the first campus DNS server lacks this record. Remove once DNS is fixed.
+    - "llm.ticaret.edu.tr:10.1.4.87"
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    build: ./infra/db
+    image: stratos-db:pg16-postgis3-pgvector
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Daily pg_dump, kept on another disk than the database (OPERATIONS.md §11)
+  backup:
+    image: stratos-db:pg16-postgis3-pgvector
+    entrypoint: ["bash", "/backup.sh"]
+    command: ["loop"]
+    init: true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - ./infra/backup/backup.sh:/backup.sh:ro
+      - ./.git:/repo.git:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    healthcheck:
+      test: ["CMD", "bash", "/backup.sh", "check"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 15m
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-56379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    # X-Forwarded-For is trusted only from private addresses (the frontend nginx in this network);
+    # nginx overwrites the header with the real client address, so browsers cannot spoof it.
+    command: ["sh", "-c", "alembic upgrade head && python -m seeds.run && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"]
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8010}:8000"
+    volumes:
+      - ./datapacks:/datapacks   # data package export/import (python -m app.cli datapack ...)
+      - ./histdata:/histdata:ro  # exercise datasets downloaded by a person: python -m app.cli history exercises
+      - ./geodata:/geodata       # gazetteer files (GeoNames, geoBoundaries): python -m app.cli geodata ...
+      - mediadata:/data/media    # local copies of public-domain (DVIDS) videos, served via /api/v1/media
+      - ./geomodels:/geomodels   # OSV-5M files: python -m app.cli osv5m fetch|cells (OPERATIONS.md §10)
+    networks: [default, geoml]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info", "-Q", "default,ingest", "--concurrency", "${CELERY_CONCURRENCY:-2}", "-n", "ingest@%h"]
+    volumes:
+      - mediadata:/data/media    # writes local video copies (stratos.ingest.fetch_local_videos)
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # LLM work is GPU-bound: one task at a time (8 GB VRAM target)
+  worker-ai:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info", "-Q", "assistant,priority,ai", "--concurrency", "${AI_CONCURRENCY:-1}", "-n", "ai@%h"]
+    volumes:
+      - ./geomodels/osv5m:/geomodels/osv5m:ro   # reads cell_country.json only (no torch in this image)
+    networks: [default, geoml]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: stratos-frontend:dev
+    volumes:
+      - ./basemap:/srv/basemap:ro  # optional world basemap (OPERATIONS.md §9); absent -> boundary-only maps
+    ports:
+      - "127.0.0.1:${UI_HOST_PORT:-8090}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---- OSV-5M country hints (optional): docker compose --profile geoml up -d osv5m ----
+  # Internal network only (no egress, no host port). Loads safetensors converted once from the published
+  # pickle (OPERATIONS.md §10); the raw pickle is not mounted.
+  osv5m:
+    build: ./infra/osv5m
+    image: stratos-osv5m:dev
+    profiles: ["geoml"]
+    environment:
+      OSV5M_DIR: /models
+      OSV5M_THREADS: ${OSV5M_THREADS:-4}
+    volumes:
+      - ./geomodels/osv5m/serve:/models:ro   # safetensors + CLIP config only; raw/ (pickle) is never mounted
+    networks: [geoml]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  # ---- Monitoring (optional): docker compose --profile monitoring up -d ----
+  # Both bound to localhost; Grafana phones home for nothing (works offline).
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9091}:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:12.1.0
+    profiles: ["monitoring"]
+    # refuse to start with Grafana's default admin/admin
+    entrypoint: ["sh", "-c", "[ -n \"$$GF_SECURITY_ADMIN_PASSWORD\" ] || { echo 'GRAFANA_ADMIN_PASSWORD is not set in .env' >&2; exit 1; }; exec /run.sh"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"     # no plugin downloads from grafana.com at start
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # Optional: containerized Ollama (default uses host Ollama at host.docker.internal:11434)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports:
+      - "127.0.0.1:11435:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+networks:
+  geoml:
+    internal: true   # osv5m has no route out; api / worker-ai join it to call the service
+
+volumes:
+  mediadata:
+  promdata:
+  grafanadata:
+  pgdata:
+  redisdata:
+  ollama:
