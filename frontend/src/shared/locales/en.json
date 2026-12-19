@@ -302,13 +302,14 @@
     "none": "No pattern stands out.",
     "note": "Made by rules; neither a forecast nor a firm conclusion. Developments in recent reports are compared with past records; pairs with more sources come first.",
     "now": "In the reports: {{cooperation}} cooperation and {{tension}} tension topics ({{reports}} reports, {{sources}} sources).",
-    "past": "In the past: {{agreements}} agreements, {{sales}} sale notices; the last in {{year}}.",
+    "past": "In the past: {{agreements}} defence agreements; last record {{year}}.",
+    "pastUS": "In the past: {{agreements}} defence agreements, {{sales}} U.S. sale notices; last record {{year}}.",
     "noPast": "No record in the past datasets.",
     "example": "Example:",
     "oneSource": "one source",
     "rule": {
       "no_past_record": "No past defence record",
-      "continuing": "Continuing cooperation",
+      "continuing": "Cooperation in the past too",
       "mixed": "Both cooperation and tension",
       "strained": "Has agreements, now tension"
     }

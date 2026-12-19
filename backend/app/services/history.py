@@ -181,6 +181,15 @@ def _record(r: HistoryRecord) -> dict:
     }
 
 
+def _example(acts: list[dict], tense: bool) -> dict:
+    """The act that shows why the pair is listed: a dispute for tension, a concluded act for cooperation."""
+
+    def fits(a: dict) -> bool:
+        return a["type"] in domain.TENSE if tense else a["type"] in domain.CONCRETE and a["stage"] in domain.DONE
+
+    return next((a for a in acts if fits(a) and a["summary_tr"]), next(filter(fits, acts), acts[0]))
+
+
 def patterns(db: Session, code: str | None = None, include_demo: bool = False) -> dict:
     """Pairs of countries whose present reports stand out against their past records. Rules, not a model: the counts
     that led to each entry are returned with it (domain.pattern)."""
@@ -221,7 +230,7 @@ def patterns(db: Session, code: str | None = None, include_demo: bool = False) -
                 "reports": len({a["url"] or a["event_id"] for a in acts}),
                 "sources": len({a["source"] for a in acts if a["source"]}),
                 "past": before,
-                "example": next((a for a in lead["acts"] if a["summary_tr"]), lead["acts"][0]),
+                "example": _example(lead["acts"], tense=not t["cooperation"]),
             }
         )
     out.sort(key=lambda p: (-p["sources"], -p["reports"], p["a"], p["b"]))

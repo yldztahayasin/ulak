@@ -45,7 +45,7 @@ export function Patterns({ iso2 }: { iso2?: string }) {
                 <div className="text-xs text-slate-400">
                   {t("patterns.now", { cooperation: p.cooperation, tension: p.tension, reports: p.reports, sources: p.sources })}{" "}
                   {p.past.last_year
-                    ? t("patterns.past", { agreements: p.past.agreements, sales: p.past.sales, year: p.past.last_year })
+                    ? t(p.past.sales ? "patterns.pastUS" : "patterns.past", { agreements: p.past.agreements, sales: p.past.sales, year: p.past.last_year })
                     : t("patterns.noPast")}
                 </div>
                 <div className="text-xs text-slate-500">

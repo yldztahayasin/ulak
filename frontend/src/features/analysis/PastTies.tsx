@@ -29,7 +29,7 @@ export function PastTies({ iso2, partner }: { iso2: string; partner?: string }) 
       <div data-testid="past-ties">
         {q.isLoading && <Loading />}
         {d && !d.total && <div className="p-3 text-sm text-slate-500">{t("history.none")}</div>}
-        {d && d.total > 0 && <Years rows={d.years} />}
+        {d && d.total > 0 && <Years rows={d.years} from={Math.min(...d.datasets.map((x) => x.from))} to={Math.max(...d.datasets.map((x) => x.to))} />}
         {d && !partner && d.partners.length > 0 && (
           <div className="flex flex-wrap gap-1 px-3 pb-2">
             {d.partners.slice(0, 12).map((p) => (
@@ -82,10 +82,9 @@ function Row({ r, name, usd }: { r: PastRecord; name: (c: string) => string; usd
   );
 }
 
-function Years({ rows }: { rows: { year: number; agreement?: number; arms_sale_notice?: number }[] }) {
+/** The axis spans the years the datasets cover, so that years without a record stay visible. */
+function Years({ rows, from: first, to: last }: { rows: { year: number; agreement?: number; arms_sale_notice?: number }[]; from: number; to: number }) {
   const { t } = useTranslation();
-  const first = rows[0].year;
-  const last = Math.max(rows[rows.length - 1].year, first + 1);
   const by = new Map(rows.map((r) => [r.year, r]));
   const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const max = Math.max(...rows.map((r) => (r.agreement ?? 0) + (r.arms_sale_notice ?? 0)));

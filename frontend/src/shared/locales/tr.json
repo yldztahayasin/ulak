@@ -302,13 +302,14 @@
     "none": "Belirgin bir örüntü yok.",
     "note": "Kuralla üretilir, tahmin veya kesin sonuç değildir. Son haberlerdeki gelişmeler geçmiş kayıtlarla karşılaştırılır; kaynağı çok olan çiftler önce gelir.",
     "now": "Haberlerde {{cooperation}} iş birliği, {{tension}} gerilim konusu ({{reports}} haber, {{sources}} kaynak).",
-    "past": "Geçmişte {{agreements}} anlaşma, {{sales}} satış bildirimi; sonuncusu {{year}}.",
+    "past": "Geçmişte {{agreements}} savunma anlaşması; son kayıt {{year}}.",
+    "pastUS": "Geçmişte {{agreements}} savunma anlaşması, {{sales}} ABD satış bildirimi; son kayıt {{year}}.",
     "noPast": "Geçmiş veri setlerinde kayıt yok.",
     "example": "Örnek:",
     "oneSource": "tek kaynak",
     "rule": {
       "no_past_record": "Geçmişte savunma kaydı yok",
-      "continuing": "Süren iş birliği",
+      "continuing": "Geçmişte de iş birliği var",
       "mixed": "Hem iş birliği hem gerilim",
       "strained": "Anlaşması var, şimdi gerilim"
     }
