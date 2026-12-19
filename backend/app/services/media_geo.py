@@ -32,9 +32,9 @@ from app.domain.enums import (
     MediaGeoDecision,
     MediaGeoStatus,
 )
-from app.domain.geocode import coarser, decide, parse_name
+from app.domain.geocode import decide, parse_name
 from app.domain.geocode import norm as normalize_name
-from app.domain.media_geo import drop_headline_echo, grounded_basis, screen
+from app.domain.media_geo import drop_headline_echo, grounded_basis
 from app.models import (
     AnalystImage,
     Country,
@@ -274,7 +274,7 @@ def run(
     if a.status == MediaGeoStatus.DONE:
         # optional OSV-5M country signal, only for photos that passed screening (never for refused ones)
         a.country_hints = (hints or osv5m.country_hints)(_jpeg_bytes(img.data))
-       # GPS (TR): kamera GPS'i içerik analizinden sonra okunur. Haber görselinde orijinal kaynaktan
+    # GPS (TR): kamera GPS'i içerik analizinden sonra okunur. Haber görselinde orijinal kaynaktan
     # yeniden indirilir; analist yüklemesinde geçici original_data'dan okunur. Her fotoğrafta nokta adayı
     # (_exif_candidate). Nokta, analist onaylayana kadar API'de dönmez.
     if a.status == MediaGeoStatus.DONE and (img.exif or {}).get("has_gps"):
