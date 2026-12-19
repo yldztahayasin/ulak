@@ -75,7 +75,7 @@ test("country page shows what states did with each other", async ({ page }) => {
 test("past ties and patterns are shown with the years they cover", async ({ page }) => {
   await login(page);
   await page.goto("/relations/TR/US");
-  await expect(page.getByTestId("past-ties")).toContainText("açık veri setlerinden");
+  await expect(page.getByTestId("past-ties")).toContainText("veri setlerinden");
   await page.goto("/analysis");
   await expect(page.getByTestId("patterns")).toContainText("Kuralla üretilir");
 });

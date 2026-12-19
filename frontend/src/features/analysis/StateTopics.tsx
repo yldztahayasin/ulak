@@ -84,7 +84,16 @@ function Topic(p: {
               {e.summary_tr && i18n.language.startsWith("tr") && <div className="mt-0.5 text-sm text-slate-200">{e.summary_tr}</div>}
               <blockquote className="my-0.5 text-slate-400">“{e.quote}”</blockquote>
               <div className="text-[11px] text-slate-500">
-                {e.date} · <Link className="hover:underline" to={`/events/${e.event_id}`}>{t("acts.openEvent")}</Link>
+                {e.date}
+                {e.event_id && (
+                  <>
+                    {" · "}
+                    <Link className="hover:underline" to={`/events/${e.event_id}`}>
+                      {t("acts.openEvent")}
+                    </Link>
+                  </>
+                )}
+                {e.uploaded && ` · ${t("acts.uploaded", { title: e.title })}`}
                 {href && (
                   <>
                     {" · "}

@@ -1,7 +1,16 @@
 from datetime import date
 
 from app.ai.relations import ActsOut, check
-from app.domain.relations import Act, actor, group_topics, has_coordinates, locate_quote, misnames_cyprus, system_keys
+from app.domain.relations import (
+    Act,
+    actor,
+    eu_called_us,
+    group_topics,
+    has_coordinates,
+    locate_quote,
+    misnames_cyprus,
+    system_keys,
+)
 
 TEXT = (
     "Ankara’da  imzalanan “Savunma İşbirliği Yol Haritası” iki ülkenin bakanlarınca duyuruldu. Uçaklar 2027'de gelecek."
@@ -87,3 +96,9 @@ def test_cyprus_is_not_called_kktc():
     assert misnames_cyprus("Türkiye, KKTC'yi suçladı.", "στρατιωτική συνεργασία Λευκωσίας και Παρισιού")
     assert not misnames_cyprus("Türkiye, KKTC ile anlaştı.", "agreement with the TRNC")
     assert not misnames_cyprus("Türkiye, Kıbrıs'ı suçladı.", "Λευκωσία")
+
+
+def test_eu_is_not_called_us():
+    assert eu_called_us("ABD, Rusya'ya karşı yaptırım kabul etti.", ("EU", "RU"))
+    assert not eu_called_us("İran, Avrupa'yı ABD'ye ortak olmakla suçladı.", ("IR", "EU"))
+    assert not eu_called_us("ABD, AB'ye vergi getirdi.", ("US", "EU"))

@@ -10,6 +10,7 @@ v3: the Republic of Cyprus was called KKTC in some sentences; speakers in Latin 
 from __future__ import annotations
 
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -21,6 +22,9 @@ from app.domain import relations as domain
 RELATIONS_VERSION = "relations-v3"
 MAX_TEXT = 6000
 NO_QUOTE = "quote not in the report"
+# Uploaded documents (treaties, studies, reports): read part by part, earlier acts included.
+DOCUMENT_VERSION = "relations-doc-v2"
+MAX_PARTS = 20  # 120,000 characters, about 40 pages; one or two model calls per part
 
 SYSTEM = """You extract acts BETWEEN STATES (or EU, NATO, UN) from one news report for a strategic analysis database.
 An act = one concrete thing a state did, agreed, decided or officially said towards another state.
@@ -86,12 +90,57 @@ class ActsOut(BaseModel):
     acts: list[ActOut] = Field(max_length=6)
 
 
+class DocumentActOut(ActOut):
+    year: int | None = Field(description="background acts: the year the act took place, as written in this text")
+
+
+class DocumentActsOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    acts: list[DocumentActOut] = Field(max_length=10)
+
+
+DOCUMENT_SYSTEM = (
+    SYSTEM.replace("at most 4, most important first", "at most 8, most important first")
+    + """
+
+This time the text is NOT a news report but a part of a DOCUMENT (treaty, official paper, study). "Report" above means
+this part.
+- Earlier acts are wanted too: timing background, with year = the year the act took place. The year must be written in
+  this part; if it is not, leave the act out. Acts of the document itself (the treaty being signed, the decision being
+  published) are current; year null.
+- Several agreements of the same year are separate acts. EU is "AB" in Turkish, US is "ABD".
+- Plans, recommendations and the author's assessments are opinion."""
+)
+
+
+def parts(text: str) -> list[tuple[int, str]]:
+    """(offset, part) covering the text up to MAX_PARTS, cut at the end of a line or sentence."""
+    out, at = [], 0
+    while at < len(text) and len(out) < MAX_PARTS:
+        end = min(at + MAX_TEXT, len(text))
+        if end < len(text):
+            cut = max(text.rfind("\n", at, end), text.rfind(". ", at, end)) + 1
+            end = cut if cut > at + MAX_TEXT // 2 else end
+        if text[at:end].strip():
+            out.append((at, text[at:end]))
+        at = end
+    return out
+
+
 def extract(
-    provider: LLMProvider, text: str, published: str | None, language: str | None, again: str | None = None
-) -> tuple[LLMResponse, ActsOut | None, str | None]:
+    provider: LLMProvider,
+    text: str,
+    published: str | None,
+    language: str | None,
+    again: str | None = None,
+    document: bool = False,
+) -> tuple[LLMResponse, ActsOut | DocumentActsOut | None, str | None]:
     """`again`: the rejected answer of a first call whose quotes were not in the report."""
     head = f"Published: {published or 'unknown'}\nLanguage of the report and of every quote: {language or 'unknown'}"
-    messages = [ChatMessage("system", SYSTEM), ChatMessage("user", f"{head}\nREPORT:\n{text[:MAX_TEXT]}")]
+    messages = [
+        ChatMessage("system", DOCUMENT_SYSTEM if document else SYSTEM),
+        ChatMessage("user", f"{head}\nREPORT:\n{text[:MAX_TEXT]}"),
+    ]
     if again is not None:
         messages += [
             ChatMessage("assistant", again),
@@ -101,34 +150,40 @@ def extract(
                 "copy every quote from the report in its own language. Leave out an act you cannot quote.",
             ),
         ]
-    resp = provider.chat(messages, ActsOut.model_json_schema())
+    shape = DocumentActsOut if document else ActsOut
+    resp = provider.chat(messages, shape.model_json_schema())
     try:
-        return resp, ActsOut.model_validate(json.loads(resp.text)), None
+        return resp, shape.model_validate(json.loads(resp.text)), None
     except (json.JSONDecodeError, ValidationError) as exc:
         return resp, None, str(exc)[:300]
 
 
-def check(out: ActsOut, text: str, countries: set[str]) -> tuple[list[dict], list[dict]]:
+def check(out: ActsOut | DocumentActsOut, text: str, countries: set[str]) -> tuple[list[dict], list[dict]]:
     """(accepted, dropped with reason). Nothing is repaired: what cannot be proven is not stored."""
     kept, dropped, seen = [], [], set()
     for x in out.acts:
         a, b = domain.actor(x.a, countries), domain.actor(x.b, countries)
         span = domain.locate_quote(x.quote, text)
         reason = None
+        in_document = isinstance(x, DocumentActOut)
+        year = x.year if in_document and x.timing == "background" else None
         bad_summary = check_translation(x.summary_tr, text, "tr") or domain.misnames_cyprus(x.summary_tr, x.quote)
+        bad_summary = bad_summary or domain.eu_called_us(x.summary_tr, (x.a, x.b))
         if not a or not b or a == b:
             reason = "actors"
         elif x.basis == "opinion":
             reason = "opinion"
-        elif x.timing == "background":
+        elif x.timing == "background" and not in_document:
             reason = "background"
+        elif x.timing == "background" and (year is None or not re.search(rf"(?<!\d){year}(?!\d)", text)):
+            reason = "year not in the document"
         elif x.basis != "fact" and not (x.speaker or "").strip():
             reason = "claim without speaker"
         elif span is None:
             reason = NO_QUOTE
         elif domain.has_coordinates(text[span[0] : span[1]]) or domain.has_coordinates(x.summary_tr):
             reason = "coordinates"
-        elif (key := (frozenset((a, b)), x.type, (x.system or "").casefold())) in seen:
+        elif (key := (frozenset((a, b)), x.type, (x.system or "").casefold(), year, year and span)) in seen:
             reason = "repeated"
         if reason:
             dropped.append({**x.model_dump(), "reason": reason})
@@ -144,6 +199,7 @@ def check(out: ActsOut, text: str, countries: set[str]) -> tuple[list[dict], lis
                 "claimed_by": x.speaker.strip() if x.speaker and x.basis != "fact" else None,
                 "summary_tr": None if bad_summary else " ".join(x.summary_tr.split()),
                 "system": (x.system or "").strip() or None,
+                "act_year": year,
                 "quote": text[span[0] : span[1]],
                 "span_start": span[0],
                 "span_end": span[1],

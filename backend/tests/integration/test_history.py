@@ -95,3 +95,24 @@ def test_stops_when_the_server_slows_us_down(db):
     )
     out = history.import_us_sales(db, http, 2026)
     assert out["stopped"] == "rate limited in 2026" and out["failed"] == 0
+
+
+def test_exercise_files_are_imported_once(db, tmp_path):
+    from openpyxl import Workbook
+
+    (tmp_path / "tatbikat/jme").mkdir(parents=True)
+    (tmp_path / "tatbikat/rusya").mkdir()
+    wb = Workbook()
+    head = ["xID", "primaryName", "series1", "countryCode", "startDay", "startMonth", "startYear", "numCountries"]
+    for line in (head, [1, "Mavi", None, 640, 3, 5, 2014, 2], [1, "Mavi", None, 2, 3, 5, 2014, 2]):
+        wb.active.append(line)
+    for code in (640, 2, 325, 350, 220, 200):
+        wb.active.append([2, "Large", None, code, None, None, 2015, 6])
+    wb.save(tmp_path / "tatbikat/jme/jmeDataPublic.xlsx")
+    (tmp_path / "tatbikat/rusya/Joint Military Exercises Involving Russia.csv").write_text(
+        "id,name,yr,part1,part2\n1,Индра,2018,India,\n2,Old,2012,India,\n", encoding="utf-8"
+    )
+    assert history.import_exercises(db, tmp_path) == {"exercises": 2, "pairs": 2, "added": 2}
+    assert history.import_exercises(db, tmp_path)["added"] == 0
+    (r,) = history.past(db, "TR", "US")["records"]
+    assert (r["kind"], r["day"], r["title"]) == ("exercise", "2014-05-03", "Mavi")

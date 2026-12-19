@@ -3,12 +3,15 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useCountries, usePastTies } from "../../shared/hooks";
 import { useLocalized } from "../../shared/i18n";
-import type { HistoryDataset, PastRecord } from "../../shared/types";
+import type { HistoryDataset, PastRecord, PastTies as PastTiesData } from "../../shared/types";
 import { ErrorBox, Loading, Panel } from "../../shared/ui";
 import { safeHref } from "../../shared/url";
 
 const SHOWN = 10;
-const COLOR = { agreement: "#38bdf8", arms_sale_notice: "#d97706" };
+const COLOR = { agreement: "#38bdf8", exercise: "#34d399", arms_sale_notice: "#d97706", document_act: "#a78bfa" };
+const KINDS = ["agreement", "exercise", "arms_sale_notice", "document_act"] as const;
+type YearRow = PastTiesData["years"][number];
+const total = (r: Omit<YearRow, "year">) => KINDS.reduce((n, k) => n + (r[k] ?? 0), 0);
 
 /** Agreements and arms sale notices from open datasets, apart from news (GET /countries/{iso2}/history). */
 export function PastTies({ iso2, partner }: { iso2: string; partner?: string }) {
@@ -17,7 +20,7 @@ export function PastTies({ iso2, partner }: { iso2: string; partner?: string }) 
   const countries = useCountries();
   const loc = useLocalized();
   const [all, setAll] = useState(false);
-  const name = (code: string) => loc.name((countries.data ?? []).find((c) => c.iso2 === code)) || code;
+  const name = (code: string) => loc.name((countries.data ?? []).find((c) => c.iso2 === code)) || t(`acts.org.${code}`, code);
   const usd = (v: number) =>
     new Intl.NumberFormat(i18n.language, { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v);
 
@@ -34,7 +37,7 @@ export function PastTies({ iso2, partner }: { iso2: string; partner?: string }) 
           <div className="flex flex-wrap gap-1 px-3 pb-2">
             {d.partners.slice(0, 12).map((p) => (
               <Link key={p.iso2} to={`/relations/${iso2}/${p.iso2}`} className="chip border-slate-700 text-slate-300 hover:border-sky-600">
-                {name(p.iso2)} <span className="text-slate-500 tabular-nums">{(p.agreement ?? 0) + (p.arms_sale_notice ?? 0)}</span>
+                {name(p.iso2)} <span className="text-slate-500 tabular-nums">{total(p)}</span>
               </Link>
             ))}
           </div>
@@ -67,6 +70,19 @@ function Row({ r, name, usd }: { r: PastRecord; name: (c: string) => string; usd
           {name(r.a)} – {name(r.b)} · {t(`history.subtype.${r.subtype}`, r.subtype ?? "")}
           {r.certainty !== "document" && <span className="ml-1 text-[11px] text-amber-300">{t(`history.certainty.${r.certainty}`)}</span>}
         </>
+      ) : r.kind === "exercise" ? (
+        <>
+          {name(r.a)} – {name(r.b)} · {t("acts.type.joint_exercise")}
+          {r.title && <> · {r.title}</>}
+          {Number(r.subtype) > 2 && <span className="ml-1 text-[11px] text-slate-500">{t("history.countries", { n: r.subtype })}</span>}
+        </>
+      ) : r.kind === "document_act" ? (
+        <span title={r.quote}>
+          {name(r.a)} → {name(r.b)} · {t(`acts.type.${r.subtype}`, r.subtype ?? "")}
+          {r.title && <> · {r.title}</>}
+          <span className="ml-1 text-[11px] text-slate-500">{t("acts.uploaded", { title: r.document ?? "" })}</span>
+          {r.claimed_by && <span className="ml-1 text-[11px] text-amber-300">{t("acts.claimed", { who: r.claimed_by })}</span>}
+        </span>
       ) : (
         <>
           {name(r.a)} → {name(r.b)} · {r.title ?? t("history.kind.arms_sale_notice")}
@@ -83,26 +99,25 @@ function Row({ r, name, usd }: { r: PastRecord; name: (c: string) => string; usd
 }
 
 /** The axis spans the years the datasets cover, so that years without a record stay visible. */
-function Years({ rows, from: first, to: last }: { rows: { year: number; agreement?: number; arms_sale_notice?: number }[]; from: number; to: number }) {
+function Years({ rows, from: first, to: last }: { rows: YearRow[]; from: number; to: number }) {
   const { t } = useTranslation();
   const by = new Map(rows.map((r) => [r.year, r]));
   const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  const max = Math.max(...rows.map((r) => (r.agreement ?? 0) + (r.arms_sale_notice ?? 0)));
+  const max = Math.max(...rows.map(total));
   return (
     <div className="p-3">
       <div className="flex h-16 items-end gap-px" role="img" aria-label={t("history.perYear")}>
         {years.map((y) => {
           const r = by.get(y);
-          const a = r?.agreement ?? 0;
-          const s = r?.arms_sale_notice ?? 0;
           return (
             <div
               key={y}
               className="flex h-full min-w-0 flex-1 flex-col justify-end"
-              title={`${y}: ${a} ${t("history.kind.agreement")}, ${s} ${t("history.kind.arms_sale_notice")}`}
+              title={`${y}: ${KINDS.filter((k) => r?.[k]).map((k) => `${r?.[k]} ${t(`history.kind.${k}`)}`).join(", ") || 0}`}
             >
-              <div style={{ height: `${(s / max) * 100}%`, background: COLOR.arms_sale_notice }} />
-              <div style={{ height: `${(a / max) * 100}%`, background: COLOR.agreement }} />
+              {KINDS.map((k) => (
+                <div key={k} style={{ height: `${((r?.[k] ?? 0) / max) * 100}%`, background: COLOR[k] }} />
+              ))}
             </div>
           );
         })}
@@ -110,7 +125,7 @@ function Years({ rows, from: first, to: last }: { rows: { year: number; agreemen
       <div className="mt-1 flex justify-between text-[11px] text-slate-500 tabular-nums">
         <span>{first}</span>
         <span className="flex gap-3">
-          {(["agreement", "arms_sale_notice"] as const).map((k) => (
+          {KINDS.map((k) => (
             <span key={k}>
               <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: COLOR[k] }} />
               {t(`history.kind.${k}`)}
@@ -132,8 +147,8 @@ export function DatasetNote({ datasets }: { datasets: HistoryDataset[] }) {
       {datasets.map((d) => {
         const href = safeHref(d.url);
         return (
-          <p key={d.key} title={d.citation}>
-            {t(`history.kind.${d.kind}`)}: {d.from}–{d.to} ·{" "}
+          <p key={d.key} title={d.citation ?? undefined}>
+            {t(`history.kind.${d.kind}`)}: {d.from}–{d.to} {d.name && "· "}
             {href ? (
               <a className="hover:underline" href={href} target="_blank" rel="noopener noreferrer">
                 {d.name}

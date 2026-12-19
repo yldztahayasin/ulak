@@ -268,7 +268,8 @@ export interface StateAct {
   summary_tr: string | null;
   quote: string;
   date: string | null;
-  event_id: string;
+  event_id: string | null; // an uploaded document may have no event
+  uploaded: boolean;
   title: string;
   title_tr: string | null;
   title_en: string | null;
@@ -294,11 +295,11 @@ export interface StateTopics {
 
 export interface HistoryDataset {
   key: string;
-  kind: "agreement" | "arms_sale_notice";
-  name: string;
-  citation: string;
-  license: string;
-  url: string;
+  kind: "agreement" | "exercise" | "arms_sale_notice" | "document_act";
+  name: string | null; // null for uploaded documents
+  citation: string | null;
+  license: string | null;
+  url: string | null;
   from: number;
   to: number;
   records: number;
@@ -317,9 +318,12 @@ export interface PastRecord {
   title: string | null;
   value_usd: number | null;
   url: string | null;
+  document?: string | null;
+  claimed_by?: string | null;
+  quote?: string;
 }
 
-type KindCounts = { agreement?: number; arms_sale_notice?: number };
+type KindCounts = { agreement?: number; exercise?: number; arms_sale_notice?: number; document_act?: number };
 
 export interface PastTies {
   datasets: HistoryDataset[];
@@ -337,7 +341,7 @@ export interface CountryPattern {
   tension: number;
   reports: number;
   sources: number;
-  past: { agreements: number; sales: number; last_year: number | null };
+  past: { agreements: number; exercises: number; sales: number; documents: number; last_year: number | null };
   example: StateAct;
 }
 

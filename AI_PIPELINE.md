@@ -62,6 +62,7 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 - RSS'ler çoğunlukla başlık + kısa özet içerir; tam metin çekilmiyor → az kanıt, kısa olaylar.
 - GDELT Events satırlarında başlık/gövde yok → `insufficient_text` (metaverisi Phase 5'te doğrulama sinyali olabilir).
 - Ülkeler arası ilişkiler ayrı adımda çıkarılır (`app/ai/relations.py`, `services/relations.py`; `processed_documents.relations_version`). Deneme: 50 haberde 45 temel ilişkinin 37'si bulundu; v2'de rastgele okunan 45 kaydın yaklaşık 4'ü yanlış veya zayıftı (tek değerlendirici).
+- Elle yüklenen belgede aynı adım belgeye göre çalışır (`DOCUMENT_SYSTEM`): parça başına bir çağrı, en çok 20 parça; geçmiş gelişme yalnız yılı o parçada yazıyorsa saklanır (`document_relations.act_year`). Günlük sınırın %95'ine kadar kullanabilir; haberlerden önce gelir. Metin, varsayılan modelin sunucusuna gider.
 - Türkçe başlık ayrı adımda çevrilir (`app/ai/titles.py`, `services/titles.py`; `events.title_tr_version`: boş = yenilenecek). Türkçe özet hâlâ analizle birlikte yazılır, kalitesi ölçülmedi.
 - Türkçe başlık/özet çevirisi makine çevirisidir; terim hataları olabilir. Arayüzde "YZ çıktısı" etiketiyle gösterilecek, insan incelemesi Phase 5.
 - Özet kontrolü sezgiseldir: anlam çarpıtmasını (ör. yanlış fiil) yakalamaz, yalnızca yeni ad/sayı/yazı sistemini yakalar.

@@ -102,6 +102,16 @@ def misnames_cyprus(sentence: str, quote: str) -> bool:
     return bool(re.search(r"KKTC|Kuzey Kıbrıs", sentence)) and not _TURKISH_CYPRIOT.search(quote)
 
 
+def eu_called_us(sentence: str, pair: tuple[str, str]) -> bool:
+    """The EU acts, but the Turkish sentence names only the US (AB / ABD)."""
+    return (
+        "EU" in pair
+        and "US" not in pair
+        and bool(re.search(r"\bABD\b", sentence))
+        and not re.search(r"\bAB\b|Avrupa", sentence)
+    )
+
+
 _DESIGNATION = re.compile(r"(?<![\w-])([A-ZÇĞİÖŞÜ]{1,6})[- ]?(\d{1,4})(?![\d%])")
 _NAMED = re.compile(
     r"CAATSA|Eurofighter|Patriot|Bayraktar|K[ıi]z[ıi]lelma|KAAN|Belharra|Rafale|Leopard|Taurus|Starlink|"

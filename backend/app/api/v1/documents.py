@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.domain.enums import DataOrigin, ProcessingStatus
 from app.models import RawDocument, User
 from app.schemas.common import ORMModel, Page
+from app.services import relations
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 Reader = Annotated[User, Depends(require_permission("sources:read"))]
@@ -26,6 +27,7 @@ class DocumentListItem(ORMModel):
     language_hint: str | None
     status: ProcessingStatus
     data_origin: DataOrigin
+    acts: int | None = None  # acts between states found in it; null = not examined yet
 
 
 class DocumentDetail(DocumentListItem):
@@ -72,9 +74,11 @@ def list_documents(
         .offset(page.offset)
         .limit(page.page_size)
     )
-    return Page(
-        items=[DocumentListItem.model_validate(r) for r in rows], total=total, page=page.page, page_size=page.page_size
-    )
+    items = [DocumentListItem.model_validate(r) for r in rows]
+    acts = relations.acts_found(db, [i.id for i in items])
+    for i in items:
+        i.acts = acts.get(i.id)
+    return Page(items=items, total=total, page=page.page, page_size=page.page_size)
 
 
 @router.get("/{document_id}", response_model=DocumentDetail)

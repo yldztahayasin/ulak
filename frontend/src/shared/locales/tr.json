@@ -273,16 +273,19 @@
       "EU": "Avrupa Birliği",
       "NATO": "NATO",
       "UN": "Birleşmiş Milletler"
-    }
+    },
+    "uploaded": "yüklenen belge: {{title}}"
   },
   "history": {
-    "title": "Geçmiş: anlaşmalar ve silah satış bildirimleri",
+    "title": "Geçmiş: anlaşmalar, tatbikatlar, silah satış bildirimleri",
     "none": "Bu veri setlerinde kayıt yok. Kapsanan yıllar aşağıda.",
     "perYear": "Yıllara göre kayıt sayısı",
-    "note": "Haberlerden değil, açık veri setlerinden gelir. Kapsam dışı yıllardaki boşluk ilişki olmadığı anlamına gelmez. Satış bildirimi teslimat değildir; değer üst sınır tahminidir.",
+    "note": "Haberlerden değil, açık veri setlerinden ve yüklenen belgelerden gelir. Kapsam dışı yıllardaki boşluk ilişki olmadığı anlamına gelmez. Satış bildirimi teslimat değildir; değer üst sınır tahminidir.",
     "kind": {
       "agreement": "Savunma anlaşması",
-      "arms_sale_notice": "ABD silah satış bildirimi"
+      "arms_sale_notice": "ABD silah satış bildirimi",
+      "document_act": "Yüklenen belgede geçen gelişme",
+      "exercise": "Ortak tatbikat (en çok 5 ülke)"
     },
     "subtype": {
       "dca": "genel savunma iş birliği",
@@ -295,15 +298,15 @@
     "certainty": {
       "press": "basına dayanır",
       "press_weak": "basına dayanır, zayıf"
-    }
+    },
+    "countries": "{{n}} ülkeli"
   },
   "patterns": {
     "title": "Örüntüler: bugün ve geçmiş",
     "none": "Belirgin bir örüntü yok.",
     "note": "Kuralla üretilir, tahmin veya kesin sonuç değildir. Son haberlerdeki gelişmeler geçmiş kayıtlarla karşılaştırılır; kaynağı çok olan çiftler önce gelir.",
     "now": "Haberlerde {{cooperation}} iş birliği, {{tension}} gerilim konusu ({{reports}} haber, {{sources}} kaynak).",
-    "past": "Geçmişte {{agreements}} savunma anlaşması; son kayıt {{year}}.",
-    "pastUS": "Geçmişte {{agreements}} savunma anlaşması, {{sales}} ABD satış bildirimi; son kayıt {{year}}.",
+    "past": "Geçmişte {{list}}; son kayıt {{year}}.",
     "noPast": "Geçmiş veri setlerinde kayıt yok.",
     "example": "Örnek:",
     "oneSource": "tek kaynak",
@@ -311,7 +314,13 @@
       "no_past_record": "Geçmişte savunma kaydı yok",
       "continuing": "Geçmişte de iş birliği var",
       "mixed": "Hem iş birliği hem gerilim",
-      "strained": "Anlaşması var, şimdi gerilim"
+      "strained": "Geçmişte iş birliği, şimdi gerilim"
+    },
+    "count": {
+      "agreements": "{{n}} savunma anlaşması",
+      "exercises": "{{n}} ortak tatbikat",
+      "sales": "{{n}} ABD satış bildirimi",
+      "documents": "yüklenen belgelerde {{n}} iş birliği kaydı"
     }
   },
   "analysis": {
@@ -534,7 +543,7 @@
     "noSource": "Kaynak yok / bilinmiyor",
     "originalUrl": "Özgün bağlantı (isteğe bağlı)",
     "note": "Not (isteğe bağlı)",
-    "rules": "En fazla {{mb}} MB. Tür dosya içeriğinden belirlenir; yalnız çıkarılan metin saklanır, dosyanın kendisi saklanmaz. Şifreli PDF, makrolu belge ve taranmış görüntü (OCR yok) kabul edilmez. Belge birkaç dakika içinde YZ ile işlenir ve 'elle eklenen' olarak işaretlenir.",
+    "rules": "En fazla {{mb}} MB. Tür dosya içeriğinden belirlenir; yalnız çıkarılan metin saklanır, dosyanın kendisi saklanmaz. Şifreli PDF, makrolu belge ve taranmış görüntü (OCR yok) kabul edilmez. Belge birkaç dakika içinde YZ ile işlenir ve 'elle eklenen' olarak işaretlenir. Metnin ilk yaklaşık 40 sayfası ülkeler arası gelişmeler için de okunur; bulunanlar ülke sayfalarında ve örüntülerde kullanılır. Belgenin tarihini girin: tarihi bilinmeyen belge bugünkü gelişme sayılmaz.",
     "submit": "Yükle",
     "uploading": "Yükleniyor…",
     "uploaded": "Yüklendi: {{kind}}, {{chars}} karakter. YZ işleme kuyruğunda.",
@@ -551,7 +560,9 @@
     "st_irrelevant": "İlgisiz",
     "st_failed": "Hata",
     "st_duplicate": "Tekrar",
-    "st_insufficient_text": "Metin yetersiz"
+    "st_insufficient_text": "Metin yetersiz",
+    "acts": "Ülkeler arası kayıt",
+    "actsWaiting": "bekliyor"
   },
   "users": {
     "title": "Kullanıcılar",

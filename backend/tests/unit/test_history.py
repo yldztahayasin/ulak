@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.domain.history import buyers, cow_iso2, dcad_record, parse_notice, pattern, topic_side
+from app.domain.history import buyers, cow_iso2, dcad_record, exercise_records, parse_notice, pattern, topic_side
 
 NAMES = {
     "Romania": "RO",
@@ -62,6 +62,14 @@ def test_dcad_rows():
     assert dcad_record({**ROW, "factivaConf": "4"})["certainty"] == "press"
     assert dcad_record({**ROW, "factivaSign": "0"}) is None  # discussed, not signed
     assert cow_iso2("315", "CZE") is None and cow_iso2("652", "EGY") is None and cow_iso2("652", "SYR") == "SY"
+
+
+def test_exercise_gives_one_record_per_pair_unless_it_is_large():
+    got = exercise_records("7", "Bright Star", 2009, None, ["TR", "EG", "US", None], 4)
+    assert [(r["country_a"], r["country_b"]) for r in got] == [("EG", "TR"), ("EG", "US"), ("TR", "US")]
+    assert len({(r["external_id"], r["country_b"]) for r in got}) == 3 and got[0]["subtype"] == "4"
+    assert exercise_records("8", "x", 2009, None, ["TR", "US"], 28) == []
+    assert exercise_records("9", "(ARM-RUS Bilateral JME) 1995", 1995, None, ["AM", "RU"], 2)[0]["title"] is None
 
 
 def test_rules():

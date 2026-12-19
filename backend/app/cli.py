@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     rl.add_argument("--pause", type=float, default=3.0, help="seconds between model calls")
     rl.add_argument("--dry-run", action="store_true", help="only count")
     hi = sub.add_parser("history", help="past agreements (DCAD) and U.S. arms sale notices -> history_records")
-    hi.add_argument("dataset", choices=["dcad", "us-sales"])
+    hi.add_argument("dataset", choices=["dcad", "us-sales", "exercises"])
     hi.add_argument("--from-year", type=int, default=None, help="us-sales: first year (default: last 45 days)")
     ov = sub.add_parser("osv5m", help="OSV-5M country hint model files (OPERATIONS.md §10)")
     ovs = ov.add_subparsers(dest="action", required=True)
@@ -175,6 +175,8 @@ def _history(args) -> int:
     with get_sessionmaker()() as db, SafeHttpClient() as http:
         if args.dataset == "dcad":
             print(json.dumps(history.import_dcad(db, http)))
+        elif args.dataset == "exercises":
+            print(json.dumps(history.import_exercises(db)))
         else:
             print(json.dumps(history.import_us_sales(db, http, args.from_year)))
     return 0

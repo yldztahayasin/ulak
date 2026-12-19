@@ -179,6 +179,7 @@ class DocumentRelation(UUIDPk, Base):
     claimed_by: Mapped[str | None] = mapped_column(String(200))
     system: Mapped[str | None] = mapped_column(String(200))
     summary_tr: Mapped[str | None] = mapped_column(Text)  # AI sentence; the quote is the evidence
+    act_year: Mapped[int | None] = mapped_column(Integer)  # past acts of uploaded documents; null = present
     quote: Mapped[str] = mapped_column(Text)  # verbatim part of processed_documents.clean_text
     span_start: Mapped[int] = mapped_column(Integer)
     span_end: Mapped[int] = mapped_column(Integer)

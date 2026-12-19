@@ -203,7 +203,8 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 - [x] Türkçe başlıklar ayrı çeviri adımında; mevcut başlıklar yenilendi (2026-12-19)
 - [x] Ülkeler arası ilişki kaydı ve konu gruplama (2026-12-19)
 - [x] Geçmiş kayıtlar (DCAD, ABD satış bildirimleri), örüntüler, kategorilerde tümünü seç (2026-12-19)
-- [ ] Tatbikat veri setleri: dosyalar elle indirilince içe aktarma; SIPRI: yazılı izin sonrası
+- [x] Tatbikat veri setleri (JME, Rusya) ve yüklenen belgelerden örüntü (2026-12-19)
+- [ ] SIPRI: yazılı izin sonrası
 - [ ] İlişki örüntüleri: geçmiş veri (SIPRI vb., önce kullanım koşulları), eğilim hesabı, analist onaylı değerlendirme notu
 - [ ] Türkçe özetlerin kalitesini ölç (hâlâ analizle birlikte yazılıyor)
 - [ ] Arapça kaynak eklenirse: ülke adları + konu terimleri (bitişik öneklerle)

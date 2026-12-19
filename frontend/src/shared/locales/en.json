@@ -273,16 +273,19 @@
       "EU": "European Union",
       "NATO": "NATO",
       "UN": "United Nations"
-    }
+    },
+    "uploaded": "uploaded document: {{title}}"
   },
   "history": {
-    "title": "Past: agreements and arms sale notices",
+    "title": "Past: agreements, exercises, arms sale notices",
     "none": "No record in these datasets. The covered years are given below.",
     "perYear": "Records per year",
-    "note": "From open datasets, not from news. A gap outside the covered years does not mean there was no relation. A sale notice is not a delivery; its value is an upper estimate.",
+    "note": "From open datasets and uploaded documents, not from news. A gap outside the covered years does not mean there was no relation. A sale notice is not a delivery; its value is an upper estimate.",
     "kind": {
       "agreement": "Defence agreement",
-      "arms_sale_notice": "U.S. arms sale notice"
+      "arms_sale_notice": "U.S. arms sale notice",
+      "document_act": "Act told in an uploaded document",
+      "exercise": "Joint exercise (up to 5 states)"
     },
     "subtype": {
       "dca": "general defence cooperation",
@@ -295,15 +298,15 @@
     "certainty": {
       "press": "based on press",
       "press_weak": "based on press, weak"
-    }
+    },
+    "countries": "{{n}} states"
   },
   "patterns": {
     "title": "Patterns: present and past",
     "none": "No pattern stands out.",
     "note": "Made by rules; neither a forecast nor a firm conclusion. Developments in recent reports are compared with past records; pairs with more sources come first.",
     "now": "In the reports: {{cooperation}} cooperation and {{tension}} tension topics ({{reports}} reports, {{sources}} sources).",
-    "past": "In the past: {{agreements}} defence agreements; last record {{year}}.",
-    "pastUS": "In the past: {{agreements}} defence agreements, {{sales}} U.S. sale notices; last record {{year}}.",
+    "past": "In the past: {{list}}; last record {{year}}.",
     "noPast": "No record in the past datasets.",
     "example": "Example:",
     "oneSource": "one source",
@@ -311,7 +314,13 @@
       "no_past_record": "No past defence record",
       "continuing": "Cooperation in the past too",
       "mixed": "Both cooperation and tension",
-      "strained": "Has agreements, now tension"
+      "strained": "Cooperation in the past, now tension"
+    },
+    "count": {
+      "agreements": "{{n}} defence agreements",
+      "exercises": "{{n}} joint exercises",
+      "sales": "{{n}} U.S. sale notices",
+      "documents": "{{n}} cooperation records in uploaded documents"
     }
   },
   "analysis": {
@@ -534,7 +543,7 @@
     "noSource": "No / unknown source",
     "originalUrl": "Original link (optional)",
     "note": "Note (optional)",
-    "rules": "Up to {{mb}} MB. The type is decided by the file's content; only the extracted text is kept, not the file. Encrypted PDFs, documents with macros and scanned images (no OCR) are refused. The document is processed by the AI within a few minutes and marked as 'manually added'.",
+    "rules": "Up to {{mb}} MB. The type is decided by the file's content; only the extracted text is kept, not the file. Encrypted PDFs, documents with macros and scanned images (no OCR) are refused. The document is processed by the AI within a few minutes and marked as 'manually added'. About the first 40 pages are also read for acts between states; they are used on the country pages and in the patterns. Enter the document's date: an undated document does not count as present.",
     "submit": "Upload",
     "uploading": "Uploading…",
     "uploaded": "Uploaded: {{kind}}, {{chars}} characters. Queued for AI processing.",
@@ -551,7 +560,9 @@
     "st_irrelevant": "Irrelevant",
     "st_failed": "Failed",
     "st_duplicate": "Duplicate",
-    "st_insufficient_text": "Not enough text"
+    "st_insufficient_text": "Not enough text",
+    "acts": "Acts between states",
+    "actsWaiting": "waiting"
   },
   "users": {
     "title": "Users",

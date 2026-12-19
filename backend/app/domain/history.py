@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
-DCAD, US_SALES = "dcad", "us_arms_sales"
+DCAD, US_SALES, JME, JME_RU = "dcad", "us_arms_sales", "jme", "jme_russia"
 DATASETS = {
     DCAD: {
         "kind": "agreement",
@@ -27,9 +27,25 @@ DATASETS = {
         "license": "U.S. Government work",
         "url": "https://www.federalregister.gov/",
     },
+    JME: {
+        "kind": "exercise",
+        "coverage": (1977, 2016),
+        "name": "Joint Military Exercises Dataset",
+        "citation": "Bernhardt, Jordan. 2021. Joint Military Exercises Dataset. Harvard Dataverse, V1.",
+        "license": "CC0 1.0",
+        "url": "https://doi.org/10.7910/DVN/HXQFHU",
+    },
+    JME_RU: {
+        "kind": "exercise",
+        "coverage": (2017, 2018),  # its earlier years are in the first dataset
+        "name": "Joint Military Exercises Involving Russia",
+        "citation": "Fomin, Ivan, et al. 2020. Joint Military Exercises Involving Russia. Harvard Dataverse, V1.",
+        "license": "CC BY 4.0",
+        "url": "https://doi.org/10.7910/DVN/UZHJMW",
+    },
 }
 
-# Correlates of War number -> ISO2. Left out on purpose: Czechoslovakia (315), which has no single successor.
+# Correlates of War number -> ISO2. Left out on purpose: Czechoslovakia (315) and East Germany (265).
 COW = {
     2: "US", 20: "CA", 40: "CU", 42: "DO", 80: "BZ", 90: "GT", 91: "HN", 92: "SV", 93: "NI", 95: "PA", 100: "CO",
     101: "VE", 110: "GY", 115: "SR", 130: "EC", 135: "PE", 140: "BR", 145: "BO", 150: "PY", 155: "CL", 160: "AR",
@@ -45,6 +61,9 @@ COW = {
     620: "LY", 625: "SD", 630: "IR", 640: "TR", 645: "IQ", 651: "EG", 652: "SY", 660: "LB", 663: "JO", 666: "IL",
     670: "SA", 679: "YE", 690: "KW", 692: "BH", 694: "QA", 696: "AE", 698: "OM", 700: "AF", 701: "TM", 702: "TJ",
     703: "KG", 704: "UZ", 705: "KZ", 710: "CN", 712: "MN", 713: "TW", 731: "KP", 732: "KR", 740: "JP", 750: "IN",
+    31: "BS", 41: "HT", 51: "JM", 52: "TT", 53: "BB", 54: "DM", 55: "GD", 56: "LC", 57: "VC", 58: "AG", 60: "KN",
+    70: "MX", 94: "CR", 347: "XK", 436: "NE", 437: "CI", 572: "SZ", 580: "MG", 590: "MU", 790: "NP", 950: "FJ",
+    955: "TO", 990: "WS",
     770: "PK", 771: "BD", 775: "MM", 780: "LK", 781: "MV", 800: "TH", 811: "KH", 812: "LA", 816: "VN", 820: "MY",
     830: "SG", 835: "BN", 840: "PH", 850: "ID", 860: "TL", 900: "AU", 910: "PG", 920: "NZ",
 }  # fmt: skip
@@ -79,6 +98,35 @@ def dcad_record(row: Mapping[str, str]) -> dict | None:
         "subtype": row["category1"].lower(),
         "certainty": "document" if treaty else "press" if sure else "press_weak",
     }
+
+
+# ---------------- joint exercises ----------------
+# An exercise of a few states says something about each pair of them; one of 30 NATO members does not.
+MAX_PARTICIPANTS = 5
+
+
+def exercise_records(
+    number: str, name: str | None, year: int, day: date | None, states: Iterable[str | None], size: int
+) -> list[dict]:
+    """One record per pair of participants. `size`: participants according to the file, mapped to ISO2 or not."""
+    known = sorted({s for s in states if s})
+    if not 2 <= max(size, len(known)) <= MAX_PARTICIPANTS:
+        return []
+    name = None if not name or name.startswith("(") else name.strip()[:300]  # "(ARM-RUS Bilateral JME) 1995"
+    return [
+        {
+            "external_id": f"{number}:{a}",
+            "country_a": a,
+            "country_b": b,
+            "year": year,
+            "day": day,
+            "subtype": str(max(size, len(known))),
+            "certainty": "document",
+            "title": name,
+        }
+        for i, a in enumerate(known)
+        for b in known[i + 1 :]
+    ]
 
 
 # ---------------- U.S. arms sale notices ----------------

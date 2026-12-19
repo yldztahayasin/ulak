@@ -4,6 +4,8 @@
 ### Added (geçmiş kayıtlar ve örüntüler) — 2026-12-19
 - `history_records` (migration `0025`): haberlerden ayrı, açık veri setlerinden geçmiş kayıtlar. DCAD v1.0 (savunma anlaşmaları, 1980–2010) ve ABD silah satış bildirimleri (Federal Register API; taranmış eski yıllar okunamaz). `python -m app.cli history dcad|us-sales [--from-year Y]`; yeni bildirimler günlük görevle gelir. Veri paketine girmez.
 - `GET /countries/{iso2}/history[?partner=XX]` ve `GET /stats/patterns[?country=XX]`: bugünkü gelişmelerin geçmişle kural tabanlı karşılaştırması, sayılarıyla. Ülke ve ülke çifti sayfasında "Geçmiş"; analiz ve ülke sayfasında "Örüntüler".
+- Ortak tatbikatlar: JME (1977–2016) ve Rusya (2017–2018), elle indirilen dosyalardan `python -m app.cli history exercises`. Yalnız en çok 5 ülkeli tatbikatlar ülke çifti bağı sayılır; yer ve kuvvet bilgisi alınmaz.
+- Yüklenen belgeler (`relations-doc-v2`, migration `0026`): olay üretmese de ilk ~120.000 karakteri (yaklaşık 40 sayfa) parça parça okunur; yılı metinde yazan eski gelişmeler "Geçmiş"e, son bir yılınkiler bugünkü gelişmelere girer. Tarihsiz belge örüntülerde bugün sayılmaz. Belgeler sayfasında bulunan kayıt sayısı.
 - Kategori filtresinde "Tümünü seç / Seçimi kaldır".
 
 ### Fixed (robots.txt) — 2026-12-19

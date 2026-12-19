@@ -6,7 +6,7 @@ import { useSources } from "../shared/hooks";
 import { Badge, Button, ErrorBox, Loading, Pager, Panel } from "../shared/ui";
 import { safeHref } from "../shared/url";
 
-type Doc = { id: string; url: string; title: string | null; status: string; fetched_at: string; data_origin: string };
+type Doc = { id: string; url: string; title: string | null; status: string; fetched_at: string; data_origin: string; acts: number | null };
 type Uploaded = Doc & { chars: number; kind: string; content_duplicate_of: string | null };
 
 export const STATUS: Record<string, string> = {
@@ -153,6 +153,7 @@ export function DocumentsPage() {
                 <tr className="text-left text-[11px] text-slate-500">
                   <th className="px-3 py-2">{t("documents.docTitle")}</th>
                   <th className="px-3 py-2">{t("documents.status")}</th>
+                  <th className="px-3 py-2">{t("documents.acts")}</th>
                   <th className="px-3 py-2">{t("documents.uploadedAt")}</th>
                 </tr>
               </thead>
@@ -172,6 +173,7 @@ export function DocumentsPage() {
                       <td className="px-3 py-2">
                         <Badge className={STATUS[d.status] ?? "bg-slate-700"}>{t(`documents.st_${d.status}`, d.status)}</Badge>
                       </td>
+                      <td className="px-3 py-2 text-xs text-slate-300">{d.acts ?? t("documents.actsWaiting")}</td>
                       <td className="px-3 py-2 text-xs text-slate-400">{new Date(d.fetched_at).toLocaleString()}</td>
                     </tr>
                   );

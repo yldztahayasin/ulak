@@ -199,5 +199,6 @@ docker compose up -d
 ## 12. Geçmiş kayıtlar (`history_records`)
 - DCAD: `docker compose exec api python -m app.cli history dcad`. Correlates of War koşulları: ticari olmayan kullanım, atıf, dosyayı dağıtma yok; bu yüzden dosya depoya, tablo veri paketine girmez.
 - ABD bildirimleri: `docker compose exec api python -m app.cli history us-sales --from-year 2010`. Dakikada 10 istek; HTTP 429 gelirse durur, aynı komut kaldığı yerden sürer. Günlük görev yalnız son 45 güne bakar.
+- Tatbikatlar: `docker compose exec api python -m app.cli history exercises` (dosyalar `histdata/tatbikat/` altında). "Multinational Military Exercises 1980–2010" aynı yılları yeniden saydığı için alınmaz.
 - Harvard Dataverse'teki tatbikat verileri (CC0/CC BY) otomatik indirilmez: site `robots.txt` isteğini bot doğrulamasıyla karşılıyor. İndirme tarayıcıdan, elle.
 - SIPRI: yazılı izin gelmeden veri alınmaz (ticari olmayan kullanımda sınır veri setinin %10'u). İzin yazısı taslağı: `docs/sipri-izin-yazisi.md`.

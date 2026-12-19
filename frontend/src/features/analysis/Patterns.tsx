@@ -8,6 +8,7 @@ import { Badge, ErrorBox, Loading, Panel } from "../../shared/ui";
 import { DatasetNote } from "./PastTies";
 
 const SHOWN = 10;
+const COUNTS = ["agreements", "exercises", "sales", "documents"] as const;
 const TONE: Record<CountryPattern["rule"], string> = {
   no_past_record: "bg-sky-600/20 text-sky-300",
   continuing: "bg-emerald-600/20 text-emerald-300",
@@ -45,14 +46,21 @@ export function Patterns({ iso2 }: { iso2?: string }) {
                 <div className="text-xs text-slate-400">
                   {t("patterns.now", { cooperation: p.cooperation, tension: p.tension, reports: p.reports, sources: p.sources })}{" "}
                   {p.past.last_year
-                    ? t(p.past.sales ? "patterns.pastUS" : "patterns.past", { agreements: p.past.agreements, sales: p.past.sales, year: p.past.last_year })
+                    ? t("patterns.past", {
+                        list: COUNTS.filter((k) => p.past[k]).map((k) => t(`patterns.count.${k}`, { n: p.past[k] })).join(", "),
+                        year: p.past.last_year,
+                      })
                     : t("patterns.noPast")}
                 </div>
                 <div className="text-xs text-slate-500">
                   {t("patterns.example")}{" "}
-                  <Link className="hover:underline" to={`/events/${e.event_id}`}>
-                    {(i18n.language.startsWith("tr") && e.summary_tr) || e.title_en || e.title}
-                  </Link>
+                  {e.event_id ? (
+                    <Link className="hover:underline" to={`/events/${e.event_id}`}>
+                      {(i18n.language.startsWith("tr") && e.summary_tr) || e.title_en || e.title}
+                    </Link>
+                  ) : (
+                    (i18n.language.startsWith("tr") && e.summary_tr) || e.title
+                  )}
                 </div>
               </li>
             );

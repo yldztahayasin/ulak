@@ -9,15 +9,17 @@ import logging
 import zipfile
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain import history as domain
+from app.domain.enums import DataOrigin
 from app.domain.relations import ORGANIZATIONS
 from app.ingest.http import FetchError, HTTPStatusError, SafeHttpClient
-from app.models import Country, HistoryRecord
+from app.models import Country, DocumentRelation, Event, EventSource, HistoryRecord, ProcessedDocument, RawDocument
 from app.services import relations
 
 log = logging.getLogger(__name__)
@@ -46,6 +48,54 @@ def import_dcad(db: Session, http: SafeHttpClient) -> dict:
     added = _save(db, [{**r, "dataset": domain.DCAD} for r in records])
     db.commit()
     return {"rows": len(rows), "usable": len(records), "added": added}
+
+
+HISTDATA_DIR = Path("/histdata")  # compose: ./histdata
+
+
+def import_exercises(db: Session, directory: Path = HISTDATA_DIR) -> dict:
+    """Files downloaded by a person (Harvard Dataverse answers automated requests with a bot check):
+    tatbikat/jme/jmeDataPublic.xlsx and tatbikat/rusya/Joint Military Exercises Involving Russia.csv.
+    The third dataset, Multinational Military Exercises 1980-2010, covers the same years again and is left out."""
+    from openpyxl import load_workbook
+
+    known = set(db.scalars(select(Country.iso2)))
+    sheet = load_workbook(directory / "tatbikat/jme/jmeDataPublic.xlsx", read_only=True).worksheets[0]
+    lines = sheet.iter_rows(values_only=True)
+    head = [str(h) for h in next(lines)]
+    found: dict = {}
+    for line in lines:  # one line per participant
+        r = dict(zip(head, line, strict=False))
+        x = found.setdefault(r["xID"], {"row": r, "states": set(), "n": 0})
+        x["states"].add(domain.COW.get(r["countryCode"]))
+        x["n"] += 1
+    rows = []
+    for number, x in found.items():
+        r = x["row"]
+        try:
+            day = date(int(r["startYear"]), int(r["startMonth"]), int(r["startDay"]))
+        except (TypeError, ValueError):  # day or month unknown, or a season
+            day = None
+        name = r["primaryName"] or r["series1"]
+        size = max(int(r["numCountries"] or 0), x["n"])
+        pairs = domain.exercise_records(str(number), name, int(r["startYear"]), day, x["states"], size)
+        rows += [{**p, "dataset": domain.JME} for p in pairs]
+
+    codes = {n: c for c, n in db.execute(select(Country.iso2, Country.name_en))}
+    path = directory / "tatbikat/rusya/Joint Military Exercises Involving Russia.csv"
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r["yr"] not in ("2017", "2018"):
+                continue
+            named = [v.strip() for k, v in r.items() if k.startswith("part") and v and v.strip()]
+            states = {"RU"} | {c for n in named for c in domain.buyers(n, codes)}
+            pairs = domain.exercise_records(r["id"], r["name"], int(r["yr"]), None, states, len(named) + 1)
+            rows += [{**p, "dataset": domain.JME_RU} for p in pairs]
+
+    rows = [r for r in rows if {r["country_a"], r["country_b"]} <= known]
+    added = sum(_save(db, rows[i : i + 1000]) for i in range(0, len(rows), 1000))
+    db.commit()
+    return {"exercises": len(found), "pairs": len(rows), "added": added}
 
 
 def import_us_sales(db: Session, http: SafeHttpClient, first_year: int | None = None) -> dict:
@@ -128,6 +178,34 @@ def _listing(http: SafeHttpClient, year: int, since: date | None = None) -> list
 
 
 # ---------------- reading ----------------
+DOCUMENTS = "documents"  # past acts told in uploaded documents, shown next to the datasets
+EMPTY = {"agreements": 0, "exercises": 0, "sales": 0, "documents": 0, "last_year": None}
+COUNTED_AS = {"agreement": "agreements", "exercise": "exercises", "arms_sale_notice": "sales"}
+
+
+def _document_acts(db: Session, code: str | None = None, partner: str | None = None) -> list[tuple]:
+    r = DocumentRelation
+    hidden = (
+        select(EventSource.processed_document_id)
+        .join(Event, Event.id == EventSource.event_id)
+        .where(Event.hidden_at.is_not(None), EventSource.processed_document_id.is_not(None))
+    )
+    stmt = (
+        select(r, RawDocument)
+        .join(ProcessedDocument, ProcessedDocument.id == r.processed_document_id)
+        .join(RawDocument, RawDocument.id == ProcessedDocument.raw_document_id)
+        .where(
+            r.act_year.is_not(None),
+            RawDocument.data_origin == DataOrigin.MANUAL,
+            r.processed_document_id.not_in(hidden),
+        )
+        .order_by(r.act_year.desc(), r.position)
+    )
+    for c in filter(None, (code, partner)):
+        stmt = stmt.where(or_(r.actor_a == c, r.actor_b == c))
+    return list(db.execute(stmt).all())
+
+
 def _datasets(db: Session) -> list[dict]:
     h = HistoryRecord
     rows = db.execute(select(h.dataset, func.count(), func.min(h.year), func.max(h.year)).group_by(h.dataset))
@@ -136,6 +214,12 @@ def _datasets(db: Session) -> list[dict]:
         d = domain.DATASETS[key]
         lo, hi = d["coverage"] or (first, last)
         out.append({"key": key, **{k: v for k, v in d.items() if k != "coverage"}, "from": lo, "to": hi, "records": n})
+    told = [r.act_year for r, _ in _document_acts(db)]
+    if told:
+        out.append(
+            {"key": DOCUMENTS, "kind": "document_act", "name": None, "citation": None, "license": None, "url": None}
+            | {"from": min(told), "to": max(told), "records": len(told)}
+        )
     return sorted(out, key=lambda d: d["key"])
 
 
@@ -151,16 +235,25 @@ def past(db: Session, code: str, partner: str | None = None, limit: int = 200) -
         kind = domain.DATASETS[r.dataset]["kind"]
         years[r.year][kind] += 1
         partners[r.country_b if r.country_a == code else r.country_a][kind] += 1
+    told = _document_acts(db, code, partner)
+    for r, _ in told:
+        years[r.act_year]["document_act"] += 1
+        other = r.actor_b if r.actor_a == code else r.actor_a
+        if other not in ORGANIZATIONS:
+            partners[other]["document_act"] += 1
+    records = [_record(r) for r in rows] + [_told(r, raw) for r, raw in told]
+    records.sort(key=lambda x: (x["year"], x["day"] or ""), reverse=True)
     return {
         "country": code,
         "partner": partner,
         "datasets": _datasets(db),
-        "total": len(rows),
+        "total": len(records),
         "years": [{"year": y, **years[y]} for y in sorted(years)],
         "partners": sorted(
-            ({"iso2": c, **k} for c, k in partners.items()), key=lambda p: (-p.get("agreement", 0), p["iso2"])
+            ({"iso2": c, **k} for c, k in partners.items()),
+            key=lambda p: (-sum(v for k, v in p.items() if k != "iso2"), p["iso2"]),
         ),
-        "records": [_record(r) for r in rows[:limit]],
+        "records": records[:limit],
     }
 
 
@@ -178,6 +271,26 @@ def _record(r: HistoryRecord) -> dict:
         "title": r.title,
         "value_usd": r.value_usd,
         "url": r.url,
+    }
+
+
+def _told(r: DocumentRelation, raw: RawDocument) -> dict:
+    return {
+        "id": str(r.id),
+        "dataset": DOCUMENTS,
+        "kind": "document_act",
+        "a": r.actor_a,
+        "b": r.actor_b,
+        "year": r.act_year,
+        "day": None,
+        "subtype": r.relation_type,
+        "certainty": "document",
+        "title": r.summary_tr,
+        "value_usd": None,
+        "url": raw.url,
+        "document": raw.title,
+        "claimed_by": r.claimed_by,
+        "quote": r.quote,
     }
 
 
@@ -200,12 +313,20 @@ def patterns(db: Session, code: str | None = None, include_demo: bool = False) -
             h.country_a, h.country_b, h.dataset
         )
     ):
-        p = recorded.setdefault(tuple(sorted((a, b))), {"agreements": 0, "sales": 0, "last_year": 0})
-        p["agreements" if dataset == domain.DCAD else "sales"] += n
-        p["last_year"] = max(p["last_year"], last)
+        p = recorded.setdefault(tuple(sorted((a, b))), dict(EMPTY))
+        p[COUNTED_AS[domain.DATASETS[dataset]["kind"]]] += n
+        p["last_year"] = max(p["last_year"] or 0, last)
+    for r, _ in _document_acts(db, code):
+        if r.relation_type in domain.CONCRETE and r.stage in domain.DONE:
+            p = recorded.setdefault(tuple(sorted((r.actor_a, r.actor_b))), dict(EMPTY))
+            p["documents"] += 1
+            p["last_year"] = max(p["last_year"] or 0, r.act_year)
 
+    since = (datetime.now(UTC).date() - relations.PRESENT).isoformat()
     pairs: dict[tuple, dict] = defaultdict(lambda: {"cooperation": [], "tension": []})
     for pair, topic in relations.all_topics(db, code, include_demo):
+        if topic["last"] is None or topic["last"] < since:
+            continue  # undated or old: says nothing about the present
         side = domain.topic_side((a["type"], a["stage"]) for a in topic["acts"])
         if side and not set(pair) & set(ORGANIZATIONS):
             pairs[pair][side].append(topic)
@@ -213,8 +334,10 @@ def patterns(db: Session, code: str | None = None, include_demo: bool = False) -
     out = []
     datasets = _datasets(db)
     for pair, t in pairs.items():
-        before = recorded.get(pair, {"agreements": 0, "sales": 0, "last_year": None})
-        rule = domain.pattern(len(t["cooperation"]), len(t["tension"]), before["agreements"] + before["sales"])
+        before = recorded.get(pair, EMPTY)
+        rule = domain.pattern(
+            len(t["cooperation"]), len(t["tension"]), sum(v for k, v in before.items() if k != "last_year")
+        )
         if rule is None:
             continue
         acts = [a for side in t.values() for topic in side for a in topic["acts"]]
@@ -227,7 +350,7 @@ def patterns(db: Session, code: str | None = None, include_demo: bool = False) -
                 "rule": rule,
                 "cooperation": len(t["cooperation"]),
                 "tension": len(t["tension"]),
-                "reports": len({a["url"] or a["event_id"] for a in acts}),
+                "reports": len({a["url"] for a in acts}),
                 "sources": len({a["source"] for a in acts if a["source"]}),
                 "past": before,
                 "example": _example(lead["acts"], tense=not t["cooperation"]),
