@@ -52,7 +52,7 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 | Haritada "YENİ" rozeti (son 24 saatte gelen olay; çatışma gecikmesi geçerli) | ✅ | integration testi, E2E, canlı ekran görüntüsü (2026-12-19) |
 | Performans bütçeleri (`backend/perf/bench.py`) | ✅ canlı + 100k olay | p50 en kötü 252 ms (`/graph`), bütçe 800 ms |
 | Yerel CI (`scripts/ci.ps1 -Audit`) | ✅ 9/9 | lint, testler, build, E2E, perf, pip-audit + npm audit: zafiyet yok |
-| GitHub Actions (`.github/workflows/ci.yml`) | ⚠️ yazıldı, **hiç çalıştırılmadı** | yerel git deposu var (2026-12-19); GitHub'a ilk gönderim bekliyor |
+| GitHub Actions (`.github/workflows/ci.yml`) | ⚠️ yazıldı, **hiç çalıştırılmadı** | GitHub'a gönderildi (2026-12-19); ilk çalışmanın sonucu bakılmadı |
 | Kullanıcı kılavuzu (docs/KULLANIM_KILAVUZU.md) | ✅ TR | arayüz etiketleri koddan doğrulandı |
 | Lint | ✅ | `ruff check` |
 
