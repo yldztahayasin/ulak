@@ -141,7 +141,7 @@ class ImageStatus(StrEnum):
 class MediaGeoStatus(StrEnum):
     PENDING = "pending"
     DONE = "done"
-    REFUSED = "refused"  # shows forces / equipment / launch: not geolocated (CLAUDE.md)
+    REFUSED = "refused"  # automatic run on a flagged photo (or before media-geo-v5): nothing kept
     FAILED = "failed"
 
 

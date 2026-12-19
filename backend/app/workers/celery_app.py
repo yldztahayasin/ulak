@@ -37,6 +37,15 @@ celery_app.conf.update(
         # Acts between states ("who did what with whom"), one model call per event report.
         "ai-refresh-assessments": {"task": "stratos.ai.refresh_assessments", "schedule": 3600.0},
         "ai-extract-relations": {"task": "stratos.ai.extract_relations", "schedule": 600.0},
+        # OTOMATİK KONUM ÖNERİSİ - KAPALI (GPU desteği gelince açılacak)
+        # Ne yapar: konumu olmayan olayların görselini kendiliğinden görsel modele gönderir (olay başına 1 görsel,
+        #   24 saatte en çok 100; services/media_geo.py: AUTO_DAILY_LIMIT, AUTO_BATCH). Yalnız kuyruk boşken çalışır.
+        # Neden kapalı: bir görsel ~2 dk sürüyor ve GPU haber kuyruğuyla paylaşılıyor (2026-12-19).
+        # Sınırlar: yalnız öneri üretir, haritaya analist onayıyla düşer. Askerî unsur, atış, askerî tesis veya
+        #   tanınabilir kişi işaretlenen fotoğrafta öneri saklanmaz, GPS okunmaz.
+        # Açmak için: alttaki satırın başındaki # işaretini kaldır, sonra
+        #   docker compose up -d --build beat worker-ai
+        # "ai-media-geo-auto": {"task": "stratos.ai.media_geo_auto", "schedule": 600.0},
         # Phase 5: events not yet matched (backfill / safety net); new events are matched inline by the pipeline.
         "ai-match-backfill": {"task": "stratos.ai.match_backfill", "schedule": 600.0},
         # Phase 7: World Bank WDI indicators. Daily, so a robots.txt outage (= disallow) heals fast.

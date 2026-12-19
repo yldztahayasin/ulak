@@ -206,6 +206,7 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 - [x] Tatbikat veri setleri (JME, Rusya) ve yüklenen belgelerden örüntü (2026-12-19)
 - [x] Ülke çifti YZ değerlendirmesi (2026-12-19)
 - [x] Bilgi grafiği yeniden tasarlandı: konu → olay → taraf, iki taraf, dönem (2026-12-19)
+- [ ] Otomatik konum önerisi: kod hazır ve testli, GPU desteği gelince `celery_app.py` içindeki yorum satırını aç
 - [ ] YZ değerlendirmelerini 3 ay sonra gerçekleşenle karşılaştırma (isabet ölçümü)
 - [ ] SIPRI: yazılı izin sonrası
 - [ ] İlişki örüntüleri: geçmiş veri (SIPRI vb., önce kullanım koşulları), eğilim hesabı, analist onaylı değerlendirme notu

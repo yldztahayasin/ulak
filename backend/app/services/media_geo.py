@@ -14,7 +14,7 @@ import io
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from PIL import Image
 from pydantic import ValidationError
@@ -56,6 +56,9 @@ log = logging.getLogger(__name__)
 
 MAX_SIDE = 1024
 GEOCODER = "media_geo+analyst"
+# Automatic suggestions (dispatch_auto; off: its beat entry in workers/celery_app.py is commented out)
+AUTO_DAILY_LIMIT = 100  # one photo took ~2 min on the current GPU (2026-12-19): 100 = ~3.5 h
+AUTO_BATCH = 5
 
 
 class MediaGeoError(ValueError):
@@ -96,6 +99,47 @@ def request(db: Session, event_id: uuid.UUID, raw_document_id: uuid.UUID, user: 
     audit.record(db, "media_geo.request", user=user, entity_type="event", entity_id=event_id)
     db.commit()
     return a
+
+
+def dispatch_auto(db: Session, enqueue: Callable[[uuid.UUID], None]) -> int:
+    """Queue the lead photo of events that have no location yet, newest first: one photo per event, at most
+    AUTO_DAILY_LIMIT per 24 h. Only suggestions come out; an analyst still approves every location."""
+    used = db.scalar(
+        select(func.count())
+        .select_from(MediaGeoAnalysis)
+        .where(
+            MediaGeoAnalysis.requested_by.is_(None),
+            MediaGeoAnalysis.raw_document_id.is_not(None),
+            MediaGeoAnalysis.created_at > datetime.now(UTC) - timedelta(hours=24),
+        )
+    )
+    n = min(AUTO_BATCH, AUTO_DAILY_LIMIT - (used or 0))
+    if n <= 0:
+        return 0
+    has_image = (
+        select(EventSource.event_id)
+        .join(ProcessedDocument, ProcessedDocument.id == EventSource.processed_document_id)
+        .join(DocumentImage, DocumentImage.raw_document_id == ProcessedDocument.raw_document_id)
+        .where(EventSource.event_id == Event.id, DocumentImage.status == ImageStatus.OK)
+    )
+    event_ids = db.scalars(
+        select(Event.id)
+        .where(
+            Event.merged_into_id.is_(None),
+            Event.hidden_at.is_(None),
+            has_image.exists(),
+            ~select(EventLocation.id).where(EventLocation.event_id == Event.id).exists(),
+            ~select(MediaGeoAnalysis.id).where(MediaGeoAnalysis.event_id == Event.id).exists(),
+        )
+        .order_by(Event.created_at.desc())
+        .limit(n)
+    ).all()
+    queued = [MediaGeoAnalysis(event_id=e, raw_document_id=event_images(db, e)[0][0]) for e in event_ids]
+    db.add_all(queued)
+    db.commit()
+    for a in queued:
+        enqueue(a.id)
+    return len(queued)
 
 
 def upload(
@@ -196,7 +240,9 @@ def run(
     provider: LLMProvider | None = None,
     gps_reader: Callable[[Session, DocumentImage], tuple[float, float] | None] | None = None,
     hints: Callable[[bytes], list[dict] | None] | None = None,
+    automatic: bool = False,
 ) -> MediaGeoAnalysis | None:
+    """automatic: nobody asked for this photo (dispatch_auto). Bayraklar bilgi olarak saklanır; eleme yapılmaz."""
     a = db.get(MediaGeoAnalysis, analysis_id)
     if a is None or a.status != MediaGeoStatus.PENDING:
         return a
@@ -221,6 +267,9 @@ def run(
         a.status, a.error, a.finished_at = MediaGeoStatus.FAILED, str(exc)[:500], datetime.now(UTC)
         db.commit()
         return a
+    flags = {k: getattr(result.content, k) for k in SCREENING_FLAGS}
+    # Otomatik analizde askerî bayrak elemesi kaldırıldı: bayraklar bilgi olarak saklanır, analiz devam eder.
+    a.flags = flags
     apply_result(db, a, result, headline=headline)
     if a.status == MediaGeoStatus.DONE:
         # optional OSV-5M country signal, only for photos that passed screening (never for refused ones)

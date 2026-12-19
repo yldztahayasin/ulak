@@ -1,6 +1,9 @@
 # Changelog
 - Görsel konum önerilerinde içerik elemesi kaldırıldı: askerî birlik/teçhizat/atış/tesis görünen fotoğraflar artık reddedilmiyor; adaylar üretiliyor ve GPS noktası tam koordinat adayı olarak saklanıyor. `screen()` her zaman kabul eder, `facility_cap` kullanılmıyor. Prompt `media-geo-v5`.
 ## [Unreleased] — 2026-12-17
+### Added (otomatik konum önerisi, kapalı) — 2026-12-19
+- `stratos.ai.media_geo_auto` yazıldı; zamanlaması GPU desteği gelene kadar yorum satırında (`app/workers/celery_app.py`). Onay zorunlu; işaretli fotoğraflarda öneri ve GPS yok.
+
 ### Changed (bilgi grafiği yeniden tasarlandı) — 2026-12-19
 - Ülke/kuruluş seçilince adım adım açılan harita: taraf → konular (kategori) → olaylar → olayda geçenler. Aynı anda tek konu ve tek olay açık; olaylar 10'ar gelir.
 - İkinci taraf seçilebilir ("Türkiye ile İsrail"): yalnız ortak olaylar kalır; seçim adreste durur (`?center=…&with=…`). Dönem: tüm tarihler / son 30 / son 7 gün.

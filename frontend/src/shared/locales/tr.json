@@ -826,7 +826,7 @@
     "pending": "Görsel model çalışıyor… (sırada başka iş varsa birkaç dakika sürebilir)",
     "failed": "Öneri alınamadı.",
     "retry": "Tekrar dene",
-    "refused": "Bu fotoğraf askerî unsur ya da atış/fırlatma içeriyor: konumlandırılmadı, yer bilgisi saklanmadı.",
+    "refused": "Bu fotoğrafta askerî unsur, atış/fırlatma ya da tanınabilir kişi var: konumlandırılmadı, yer bilgisi saklanmadı.",
     "visibleText": "Görünen yazı",
     "facility": "Fotoğrafta askerî tesis var: öneriler en fazla ilçe düzeyinde, koordinatsız.",
     "noCandidates": "Model güvenilir bir yer adı önermedi.",
@@ -862,7 +862,7 @@
       "file": "Görsel dosyası",
       "note": "Not (nereden geldi?)",
       "submit": "Ekle ve öneri al",
-      "help": "JPEG/PNG/WebP/GIF, en fazla 20 MB. EXIF bilgileri yüklemede otomatik çıkarılır. GPS, fotoğraf içerik elemesinden geçince otomatik okunur ve nokta adayı olur; onaylarsanız haritaya düşer (askerî tesis görünen fotoğrafta yalnız ilçe). Orijinal dosya eleme bitince silinir."
+      "help": "JPEG/PNG/WebP/GIF, en fazla 20 MB. EXIF bilgileri yüklemede otomatik çıkarılır. GPS, fotoğraf içerik elemesinden geçince otomatik okunur ve nokta adayı olur; onaylarsanız haritaya düşer. Orijinal dosya eleme bitince silinir."
     },
     "shadow": {
       "open": "Gölge denetimi",

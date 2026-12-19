@@ -321,12 +321,30 @@ def check_watch_zones() -> int:
 
 
 @celery_app.task(name="stratos.ai.media_geo_analyze")
-def media_geo_analyze(analysis_id: str) -> str | None:
+def media_geo_analyze(analysis_id: str, automatic: bool = False) -> str | None:
     """Image -> place-name suggestions with the local vision model (one image; GPU worker, ai queue)."""
     import uuid
 
     from app.services import media_geo
 
     with get_sessionmaker()() as db:
-        a = media_geo.run(db, uuid.UUID(analysis_id), gps_reader=lambda d, img: media_geo.original_gps(d, img, _http()))
+        a = media_geo.run(
+            db,
+            uuid.UUID(analysis_id),
+            gps_reader=lambda d, img: media_geo.original_gps(d, img, _http()),
+            automatic=automatic,
+        )
         return a.status.value if a and a.status else None
+
+
+@celery_app.task(name="stratos.ai.media_geo_auto")
+def media_geo_auto() -> int:
+    """Automatic place suggestions. NOT scheduled: see the commented beat entry in celery_app.py."""
+    from app.services import media_geo
+
+    if any(_redis().llen(q) for q in ("assistant", "priority", "ai")):
+        return 0  # news and analysts first
+    with get_sessionmaker()() as db:
+        return media_geo.dispatch_auto(
+            db, lambda i: media_geo_analyze.apply_async(args=[str(i)], kwargs={"automatic": True}, queue="ai")
+        )

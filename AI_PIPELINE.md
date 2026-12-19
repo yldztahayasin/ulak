@@ -109,6 +109,10 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 - OSV-5M ülke ipucu (isteğe bağlı): eleme geçen görsel `osv5m` servisine gider; 11.399 quadtree hücresinin softmax skorları ülke bazında toplanır, ilk 3 ülke (≥0,03) `country_hints` olarak saklanır. Model skorudur, olasılık değildir; adayları değiştirmez, konum üretmez. Regresyon başlığı yok (nokta hiç hesaplanmaz). Canlı ilk ölçüm (8 haber görseli): tabelalı/bayraklı/resmî bina görsellerinde doğru ülke 0,83–0,91; tren, liman, enkaz, havalimanı görsellerinde yanlış (model sokak düzeyi görüntüyle eğitildi).
 - v2 notu: Ollama `format` şeması yalnız zorunlu alanları üretir; görsel şemasında varsayılanlı alan bırakma. Alan sırası = modelin düşünme sırası (önce yazı, sonra sahne, sonra bayraklar ve adaylar).
 
+### Otomatik öneri (kapalı, 2026-12-19)
+- `stratos.ai.media_geo_auto`: konumu olmayan olayların görselini kuyruk boşken sıraya koyar (olay başına 1, 24 saatte en çok 100). Zamanlama satırı `app/workers/celery_app.py` içinde yorumda; GPU desteği gelince `#` kaldırılır ve `beat` ile `worker-ai` yeniden kurulur.
+- Yalnız öneri üretir; konum analist onayıyla oluşur. Askerî unsur, atış, askerî tesis ya da tanınabilir kişi işaretli fotoğrafta öneri saklanmaz ve GPS okunmaz (`refused`). Elle istenen analizler değişmedi.
+
 ### EXIF ve kamera GPS (2026-12-18)
 
 

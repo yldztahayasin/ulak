@@ -361,3 +361,42 @@ def test_shadow_check_province_candidate(db, client, admin_headers, gazetteer): 
     r = client.post(f"/api/v1/media-geo/{a.id}/shadow-check", json=body, headers=admin_headers)
     assert r.status_code == 200, r.text
     assert r.json()["candidates"][0]["verdict"] in ("consistent", "inconsistent")
+
+
+def test_auto_dispatch_once_per_event_and_daily_limit(db, monkeypatch, gazetteer):  # noqa: F811
+    event_id, raw_id = _event_with_image(db, "mg_auto")
+    queued: list = []
+    monkeypatch.setattr(media_geo, "AUTO_DAILY_LIMIT", 0)
+    assert media_geo.dispatch_auto(db, queued.append) == 0 and not queued
+    monkeypatch.setattr(media_geo, "AUTO_DAILY_LIMIT", 100)
+    media_geo.dispatch_auto(db, queued.append)
+    (a,) = db.scalars(select(MediaGeoAnalysis).where(MediaGeoAnalysis.event_id == event_id)).all()
+    assert a.id in queued and a.raw_document_id == raw_id and a.requested_by is None
+    media_geo.dispatch_auto(db, queued.append)
+    assert queued.count(a.id) == 1
+    media_geo.run(db, a.id, provider=FakeVision(_result()), automatic=True)
+    assert a.status == MediaGeoStatus.DONE and a.candidates and a.decision is None
+    assert not db.scalars(select(EventLocation).where(EventLocation.event_id == event_id)).all()  # only a suggestion
+
+
+def test_auto_run_flagged_photos_not_refused(db, gazetteer):  # noqa: F811
+    event_id, raw_id = _event_with_image(db, "mg_auto_flags")
+    db.get(DocumentImage, raw_id).exif = {"has_gps": True}
+    for flag in media_geo.SCREENING_FLAGS:
+        a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
+        db.add(a)
+        db.flush()
+        media_geo.run(
+            db, a.id,
+            provider=FakeVision(_result(flags={flag: True})),
+            gps_reader=lambda d, i: (41.89, 12.51),
+            automatic=True,
+        )
+        assert a.status == MediaGeoStatus.DONE
+        assert a.candidates is not None
+
+
+def test_auto_suggestions_are_not_scheduled():
+    from app.workers.celery_app import celery_app
+
+    assert "stratos.ai.media_geo_auto" not in {e["task"] for e in celery_app.conf.beat_schedule.values()}

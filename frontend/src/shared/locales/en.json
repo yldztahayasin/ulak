@@ -826,7 +826,7 @@
     "pending": "Vision model running… (may take a few minutes if other work is queued)",
     "failed": "No suggestion could be produced.",
     "retry": "Retry",
-    "refused": "This photo shows military assets or a launch/firing: not geolocated, no place information kept.",
+    "refused": "This photo shows military assets, a launch/firing or identifiable people: not geolocated, no place information kept.",
     "visibleText": "Visible text",
     "facility": "A military facility is visible: suggestions at district level at most, no coordinates.",
     "noCandidates": "The model suggested no reliable place name.",
@@ -862,7 +862,7 @@
       "file": "Image file",
       "note": "Note (where is it from?)",
       "submit": "Attach and suggest",
-      "help": "JPEG/PNG/WebP/GIF, up to 20 MB. EXIF is extracted automatically on upload. GPS is read automatically once the photo passes content screening and becomes a point candidate; approve it to put it on the map (district only if a military facility is visible). The original file is deleted when screening is over."
+      "help": "JPEG/PNG/WebP/GIF, up to 20 MB. EXIF is extracted automatically on upload. GPS is read automatically once the photo passes content screening and becomes a point candidate; approve it to put it on the map. The original file is deleted when screening is over."
     },
     "shadow": {
       "open": "Shadow check",
