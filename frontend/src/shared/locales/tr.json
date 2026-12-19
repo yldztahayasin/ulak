@@ -54,7 +54,9 @@
     "addCountry": "Ülke ekle…",
     "verification": "Doğrulama",
     "includeDemo": "Demo veriyi göster",
-    "hasVideo": "Yalnız videolu haberler"
+    "hasVideo": "Yalnız videolu haberler",
+    "selectAll": "Tümünü seç",
+    "clearAll": "Seçimi kaldır"
   },
   "kpi": {
     "events": "Olay",
@@ -271,6 +273,44 @@
       "EU": "Avrupa Birliği",
       "NATO": "NATO",
       "UN": "Birleşmiş Milletler"
+    }
+  },
+  "history": {
+    "title": "Geçmiş: anlaşmalar ve silah satış bildirimleri",
+    "none": "Bu veri setlerinde kayıt yok. Kapsanan yıllar aşağıda.",
+    "perYear": "Yıllara göre kayıt sayısı",
+    "note": "Haberlerden değil, açık veri setlerinden gelir. Kapsam dışı yıllardaki boşluk ilişki olmadığı anlamına gelmez. Satış bildirimi teslimat değildir; değer üst sınır tahminidir.",
+    "kind": {
+      "agreement": "Savunma anlaşması",
+      "arms_sale_notice": "ABD silah satış bildirimi"
+    },
+    "subtype": {
+      "dca": "genel savunma iş birliği",
+      "dic": "savunma sanayii",
+      "trex": "eğitim ve personel değişimi",
+      "procurement": "tedarik",
+      "commission": "ortak komisyon",
+      "research": "araştırma"
+    },
+    "certainty": {
+      "press": "basına dayanır",
+      "press_weak": "basına dayanır, zayıf"
+    }
+  },
+  "patterns": {
+    "title": "Örüntüler: bugün ve geçmiş",
+    "none": "Belirgin bir örüntü yok.",
+    "note": "Kuralla üretilir, tahmin veya kesin sonuç değildir. Son haberlerdeki gelişmeler geçmiş kayıtlarla karşılaştırılır; kaynağı çok olan çiftler önce gelir.",
+    "now": "Haberlerde {{cooperation}} iş birliği, {{tension}} gerilim konusu ({{reports}} haber, {{sources}} kaynak).",
+    "past": "Geçmişte {{agreements}} anlaşma, {{sales}} satış bildirimi; sonuncusu {{year}}.",
+    "noPast": "Geçmiş veri setlerinde kayıt yok.",
+    "example": "Örnek:",
+    "oneSource": "tek kaynak",
+    "rule": {
+      "no_past_record": "Geçmişte savunma kaydı yok",
+      "continuing": "Süren iş birliği",
+      "mixed": "Hem iş birliği hem gerilim",
+      "strained": "Anlaşması var, şimdi gerilim"
     }
   },
   "analysis": {

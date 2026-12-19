@@ -71,3 +71,21 @@ test("country page shows what states did with each other", async ({ page }) => {
   await expect(box).toBeVisible();
   await expect(box.locator("details, .text-slate-500").first()).toBeVisible();
 });
+
+test("past ties and patterns are shown with the years they cover", async ({ page }) => {
+  await login(page);
+  await page.goto("/relations/TR/US");
+  await expect(page.getByTestId("past-ties")).toContainText("açık veri setlerinden");
+  await page.goto("/analysis");
+  await expect(page.getByTestId("patterns")).toContainText("Kuralla üretilir");
+});
+
+test("all categories can be selected and cleared at once", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tümünü seç" }).click();
+  const clear = page.getByRole("button", { name: "Seçimi kaldır" });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(page.getByRole("button", { name: "Tümünü seç" })).toBeVisible();
+});

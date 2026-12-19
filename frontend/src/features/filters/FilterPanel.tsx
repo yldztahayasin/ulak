@@ -34,6 +34,8 @@ export function FilterPanel() {
       .slice(0, 8);
   }, [countryQuery, countries.data, f.countries, loc.lang]);
 
+  const allCategories = !!cats.data?.length && cats.data.every((c) => f.categoryIds.includes(c.id));
+
   return (
     <Panel
       title={t("filters.title")}
@@ -93,7 +95,17 @@ export function FilterPanel() {
         </div>
 
         <div>
-          <h3 className="mb-1.5 text-xs text-slate-400">{t("filters.categories")}</h3>
+          <div className="mb-1.5 flex items-center justify-between">
+            <h3 className="text-xs text-slate-400">{t("filters.categories")}</h3>
+            {!!cats.data?.length && (
+              <button
+                className="btn-ghost text-xs"
+                onClick={() => f.set({ categoryIds: allCategories ? [] : cats.data.map((c) => c.id) })}
+              >
+                {t(allCategories ? "filters.clearAll" : "filters.selectAll")}
+              </button>
+            )}
+          </div>
           <div className="space-y-1">
             {cats.data?.map((c) => {
               const on = f.categoryIds.includes(c.id);

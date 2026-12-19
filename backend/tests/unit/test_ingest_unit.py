@@ -14,6 +14,7 @@ from app.ingest.http import (
     ResponseTooLargeError,
     RobotsDisallowedError,
     SafeHttpClient,
+    TransientFetchError,
     assert_public_url,
 )
 
@@ -102,6 +103,11 @@ def test_robots_disallow_and_missing_robots():
 
     c2 = _client(lambda r: httpx.Response(404) if r.url.path == "/robots.txt" else httpx.Response(200, text="ok"))
     assert c2.get("https://example.org/anything").text == "ok"
+
+    # a bot check answers 202 without a body: no permission can be read from that
+    c3 = _client(lambda r: httpx.Response(202) if r.url.path == "/robots.txt" else httpx.Response(200, text="ok"))
+    with pytest.raises(TransientFetchError):
+        c3.robots_allowed("https://example.net/file")
 
 
 def test_redirect_to_private_address_blocked():

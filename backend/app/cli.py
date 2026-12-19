@@ -71,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
     rl.add_argument("--limit", type=int, default=1000)
     rl.add_argument("--pause", type=float, default=3.0, help="seconds between model calls")
     rl.add_argument("--dry-run", action="store_true", help="only count")
+    hi = sub.add_parser("history", help="past agreements (DCAD) and U.S. arms sale notices -> history_records")
+    hi.add_argument("dataset", choices=["dcad", "us-sales"])
+    hi.add_argument("--from-year", type=int, default=None, help="us-sales: first year (default: last 45 days)")
     ov = sub.add_parser("osv5m", help="OSV-5M country hint model files (OPERATIONS.md §10)")
     ovs = ov.add_subparsers(dest="action", required=True)
     of = ovs.add_parser("fetch")
@@ -82,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         return _hide_irrelevant(args)
     if args.cmd == "titles":
         return _titles(args)
+    if args.cmd == "history":
+        return _history(args)
     if args.cmd == "relations":
         return _relations(args)
     if args.cmd == "osv5m":
@@ -159,6 +164,19 @@ def _relations(args) -> int:
         if not args.dry_run:
             print(json.dumps(relations.refresh(db, pipeline.chat_providers, args.limit, args.pause)))
         print(json.dumps({"waiting": relations.waiting(db)}))
+    return 0
+
+
+def _history(args) -> int:
+    from app.db.session import get_sessionmaker
+    from app.ingest.http import SafeHttpClient
+    from app.services import history
+
+    with get_sessionmaker()() as db, SafeHttpClient() as http:
+        if args.dataset == "dcad":
+            print(json.dumps(history.import_dcad(db, http)))
+        else:
+            print(json.dumps(history.import_us_sales(db, http, args.from_year)))
     return 0
 
 

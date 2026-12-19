@@ -148,16 +148,31 @@ def refresh(
 # ---------------- reading ----------------
 def topics(db: Session, code: str, partner: str | None = None, include_demo: bool = False) -> dict:
     """Acts of one country (optionally with one partner), grouped so that one matter counts once."""
+    out = [
+        {"partner": next(c for c in pair if c != code), **topic}
+        for pair, topic in all_topics(db, code, include_demo, partner)
+    ]
+    out.sort(key=lambda t: (t["last"] or "", t["reports"]), reverse=True)
+    n = sum(len(t["acts"]) for t in out)
+    return {"country": code, "partner": partner, "topics": out, "acts": n, "reports_waiting": waiting(db)}
+
+
+def all_topics(
+    db: Session, code: str | None = None, include_demo: bool = False, partner: str | None = None
+) -> list[tuple[tuple[str, str], dict]]:
+    """(pair, topic) of every pair, of one country, or of one country with one partner."""
     r = DocumentRelation
     stmt = (
         select(r, Event, EventSource.url, Source.name, EventSource.published_at)
         .join(EventSource, EventSource.processed_document_id == r.processed_document_id)
         .join(Event, Event.id == EventSource.event_id)
         .outerjoin(Source, Source.id == EventSource.source_id)
-        .where(Event.merged_into_id.is_(None), Event.hidden_at.is_(None), or_(r.actor_a == code, r.actor_b == code))
+        .where(Event.merged_into_id.is_(None), Event.hidden_at.is_(None))
         .order_by(EventSource.published_at.desc().nulls_last(), r.position)
-        .limit(2000)
+        .limit(5000)
     )
+    if code:
+        stmt = stmt.where(or_(r.actor_a == code, r.actor_b == code))
     if partner:
         stmt = stmt.where(or_(r.actor_a == partner, r.actor_b == partner))
     if not include_demo:
@@ -179,21 +194,18 @@ def topics(db: Session, code: str, partner: str | None = None, include_demo: boo
     for g in groups:
         items = [_item(*rows[a.id], a.day) for a in g]
         days = [a.day for a in g if a.day]
-        out.append(
-            {
-                "partner": next(c for c in g[0].pair if c != code),
-                "types": sorted({a.type for a in g}),
-                "systems": sorted({i["system"] for i in items if i["system"]}),
-                "reports": len({i["url"] or i["event_id"] for i in items}),
-                "events": len({a.event_id for a in g}),
-                "sources": len({i["source"] for i in items if i["source"]}),
-                "first": min(days).isoformat() if days else None,
-                "last": max(days).isoformat() if days else None,
-                "acts": items,
-            }
-        )
-    out.sort(key=lambda t: (t["last"] or "", t["reports"]), reverse=True)
-    return {"country": code, "partner": partner, "topics": out, "acts": len(acts), "reports_waiting": waiting(db)}
+        topic = {
+            "types": sorted({a.type for a in g}),
+            "systems": sorted({i["system"] for i in items if i["system"]}),
+            "reports": len({i["url"] or i["event_id"] for i in items}),
+            "events": len({a.event_id for a in g}),
+            "sources": len({i["source"] for i in items if i["source"]}),
+            "first": min(days).isoformat() if days else None,
+            "last": max(days).isoformat() if days else None,
+            "acts": items,
+        }
+        out.append((g[0].pair, topic))
+    return out
 
 
 def _day(ev: Event, published: datetime | None):

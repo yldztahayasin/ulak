@@ -189,6 +189,17 @@ def extract_relations(batch_size: int = 15) -> dict:
         return relations.refresh(db, pipeline.chat_providers, batch_size)
 
 
+@celery_app.task(name="stratos.ingest.us_arms_sales")
+def import_us_arms_sales() -> dict:
+    """Daily: new U.S. arms sale notices (Federal Register API). Offline mode -> skipped."""
+    from app.services import history
+
+    if get_settings().is_offline:
+        return {"skipped": "offline"}
+    with get_sessionmaker()() as db:
+        return history.import_us_sales(db, _http())
+
+
 @celery_app.task(name="stratos.ai.match_backfill")
 def match_backfill(batch_size: int = 50) -> dict:
     """Match/assess events that have not been through Phase 5 matching yet (e.g. created before it existed).

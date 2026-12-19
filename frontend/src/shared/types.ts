@@ -292,6 +292,61 @@ export interface StateTopics {
   reports_waiting: number;
 }
 
+export interface HistoryDataset {
+  key: string;
+  kind: "agreement" | "arms_sale_notice";
+  name: string;
+  citation: string;
+  license: string;
+  url: string;
+  from: number;
+  to: number;
+  records: number;
+}
+
+export interface PastRecord {
+  id: string;
+  dataset: string;
+  kind: HistoryDataset["kind"];
+  a: string;
+  b: string;
+  year: number;
+  day: string | null;
+  subtype: string | null;
+  certainty: "document" | "press" | "press_weak";
+  title: string | null;
+  value_usd: number | null;
+  url: string | null;
+}
+
+type KindCounts = { agreement?: number; arms_sale_notice?: number };
+
+export interface PastTies {
+  datasets: HistoryDataset[];
+  total: number;
+  years: ({ year: number } & KindCounts)[];
+  partners: ({ iso2: string } & KindCounts)[];
+  records: PastRecord[];
+}
+
+export interface CountryPattern {
+  a: string;
+  b: string;
+  rule: "no_past_record" | "continuing" | "mixed" | "strained";
+  cooperation: number;
+  tension: number;
+  reports: number;
+  sources: number;
+  past: { agreements: number; sales: number; last_year: number | null };
+  example: StateAct;
+}
+
+export interface CountryPatterns {
+  patterns: CountryPattern[];
+  datasets: HistoryDataset[];
+  reports_waiting: number;
+}
+
 export interface Overview {
   category_verification: { category_id: number | null; category: string | null; verification_status: VerificationStatus; events: number }[];
   sources: { source_id: string; name: string; parent_agency: string | null; is_primary: boolean; events: number; as_independent: number }[];

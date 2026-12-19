@@ -27,7 +27,7 @@ from app.models import (
     User,
 )
 from app.schemas.events import EventListItem
-from app.services import indicators
+from app.services import history, indicators
 from app.services import relations as relations_service
 
 router = APIRouter(tags=["analysis"])
@@ -150,6 +150,22 @@ def country_acts(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two different countries are required")
     out = relations_service.topics(db, c.iso2, other, include_demo)
     return {**out, "provenance": provenance(db, out["acts"], include_demo, basis="document_relations")}
+
+
+@router.get("/countries/{iso2}/history")
+def country_history(iso2: str, db: DbSession, user: Reader, partner: str | None = None) -> dict:
+    """Past agreements and arms sale notices from open datasets; not news, and only for the years each one covers."""
+    c = _country_or_404(db, iso2)
+    other = _country_or_404(db, partner).iso2 if partner else None
+    if other == c.iso2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two different countries are required")
+    return history.past(db, c.iso2, other)
+
+
+@router.get("/stats/patterns")
+def country_patterns(db: DbSession, user: Reader, country: str | None = None, include_demo: bool = False) -> dict:
+    """Country pairs whose present reports stand out against the past records, with the counts behind each entry."""
+    return history.patterns(db, _country_or_404(db, country).iso2 if country else None, include_demo)
 
 
 @router.get("/relations/{a}/{b}")

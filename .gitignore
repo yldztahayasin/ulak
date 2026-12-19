@@ -21,3 +21,4 @@ geomodels/
 DockerDesktopWSL/
 backups/
 .claude/settings.local.json
+histdata/

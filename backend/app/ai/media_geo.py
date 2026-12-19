@@ -16,7 +16,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 MEDIA_PROMPT_VERSION = "media-geo-v4"
 
 

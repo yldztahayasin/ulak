@@ -1,6 +1,14 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Added (geçmiş kayıtlar ve örüntüler) — 2026-12-19
+- `history_records` (migration `0025`): haberlerden ayrı, açık veri setlerinden geçmiş kayıtlar. DCAD v1.0 (savunma anlaşmaları, 1980–2010) ve ABD silah satış bildirimleri (Federal Register API; taranmış eski yıllar okunamaz). `python -m app.cli history dcad|us-sales [--from-year Y]`; yeni bildirimler günlük görevle gelir. Veri paketine girmez.
+- `GET /countries/{iso2}/history[?partner=XX]` ve `GET /stats/patterns[?country=XX]`: bugünkü gelişmelerin geçmişle kural tabanlı karşılaştırması, sayılarıyla. Ülke ve ülke çifti sayfasında "Geçmiş"; analiz ve ülke sayfasında "Örüntüler".
+- Kategori filtresinde "Tümünü seç / Seçimi kaldır".
+
+### Fixed (robots.txt) — 2026-12-19
+- `robots.txt` isteğine 200 dışında başarılı yanıt (ör. 202, bot doğrulaması) artık izin sayılmaz; kaynak o an okunmaz.
+
 ### Added (ülkeler arası ilişki kaydı) — 2026-12-19
 - `document_relations` (migration `0023`, `0024`): haber başına "kim, kime/kiminle, ne yaptı" — tür, aşama, dayanak (olgu / resmî iddia / basın iddiası), iddia eden, sistem, haberdeki birebir alıntı ve kısa Türkçe cümle. Alıntısı haberde bulunmayan, yorum olan, eski arka plan bilgisi veren, koordinat içeren kayıt saklanmaz.
 - `GET /countries/{iso2}/acts[?partner=XX]`: aynı sistem/proje veya aynı türde yakın tarihli benzer olaylar tek konu sayılır (kural tabanlı, `domain/relations.py`). Ülke ve ülke çifti sayfasında "Ülkeler arası gelişmeler".

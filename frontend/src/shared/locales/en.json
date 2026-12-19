@@ -54,7 +54,9 @@
     "addCountry": "Add country…",
     "verification": "Verification",
     "includeDemo": "Show demo data",
-    "hasVideo": "Only events with video"
+    "hasVideo": "Only events with video",
+    "selectAll": "Select all",
+    "clearAll": "Clear selection"
   },
   "kpi": {
     "events": "Events",
@@ -271,6 +273,44 @@
       "EU": "European Union",
       "NATO": "NATO",
       "UN": "United Nations"
+    }
+  },
+  "history": {
+    "title": "Past: agreements and arms sale notices",
+    "none": "No record in these datasets. The covered years are given below.",
+    "perYear": "Records per year",
+    "note": "From open datasets, not from news. A gap outside the covered years does not mean there was no relation. A sale notice is not a delivery; its value is an upper estimate.",
+    "kind": {
+      "agreement": "Defence agreement",
+      "arms_sale_notice": "U.S. arms sale notice"
+    },
+    "subtype": {
+      "dca": "general defence cooperation",
+      "dic": "defence industry",
+      "trex": "training and exchange",
+      "procurement": "procurement",
+      "commission": "joint commission",
+      "research": "research"
+    },
+    "certainty": {
+      "press": "based on press",
+      "press_weak": "based on press, weak"
+    }
+  },
+  "patterns": {
+    "title": "Patterns: present and past",
+    "none": "No pattern stands out.",
+    "note": "Made by rules; neither a forecast nor a firm conclusion. Developments in recent reports are compared with past records; pairs with more sources come first.",
+    "now": "In the reports: {{cooperation}} cooperation and {{tension}} tension topics ({{reports}} reports, {{sources}} sources).",
+    "past": "In the past: {{agreements}} agreements, {{sales}} sale notices; the last in {{year}}.",
+    "noPast": "No record in the past datasets.",
+    "example": "Example:",
+    "oneSource": "one source",
+    "rule": {
+      "no_past_record": "No past defence record",
+      "continuing": "Continuing cooperation",
+      "mixed": "Both cooperation and tension",
+      "strained": "Has agreements, now tension"
     }
   },
   "analysis": {

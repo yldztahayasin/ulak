@@ -45,6 +45,7 @@ celery_app.conf.update(
         "reports-run-schedules": {"task": "stratos.reports.run_schedules", "schedule": 300.0},
         "reports-check-subscriptions": {"task": "stratos.reports.check_subscriptions", "schedule": 300.0},
         "safety-check-watch-zones": {"task": "stratos.safety.check_watch_zones", "schedule": 300.0},
+        "ingest-us-arms-sales": {"task": "stratos.ingest.us_arms_sales", "schedule": 86400.0},
         "ingest-country-indicators": {"task": "stratos.ingest.country_indicators", "schedule": 86400.0},
         # Lead images named by the feeds (robots.txt + rate limit of the image host; skipped offline).
         "ingest-images": {"task": "stratos.ingest.fetch_images", "schedule": 300.0},

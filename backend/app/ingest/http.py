@@ -289,6 +289,8 @@ class SafeHttpClient:
             if 400 <= exc.status < 500:
                 return None  # no robots.txt -> allowed (RFC 9309)
             raise TransientFetchError(f"robots.txt unavailable ({exc.status})") from exc
+        if res.status != 200:  # e.g. 202 with an empty body from a bot check: the rules are unknown, not "allow all"
+            raise TransientFetchError(f"robots.txt unavailable ({res.status})")
         parser = RobotFileParser()
         parser.parse(res.text.splitlines())
         return parser

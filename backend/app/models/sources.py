@@ -1,10 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     Computed,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -165,9 +166,7 @@ class DocumentRelation(UUIDPk, Base):
     event, so merging, splitting and hiding events need no change here."""
 
     __tablename__ = "document_relations"
-    __table_args__ = (
-        UniqueConstraint("processed_document_id", "position", name="uq_document_relations_doc_position"),
-    )
+    __table_args__ = (UniqueConstraint("processed_document_id", "position", name="uq_document_relations_doc_position"),)
     processed_document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("processed_documents.id", ondelete="CASCADE")
     )
@@ -185,6 +184,28 @@ class DocumentRelation(UUIDPk, Base):
     span_end: Mapped[int] = mapped_column(Integer)
     model_version: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HistoryRecord(UUIDPk, Base):
+    """A past agreement or arms sale notice from an open dataset (domain/history.py DATASETS). Never mixed with news;
+    not part of data packages: the DCAD terms forbid passing the file on, and the importers rebuild the table."""
+
+    __tablename__ = "history_records"
+    __table_args__ = (
+        UniqueConstraint("dataset", "external_id", "country_b", name="uq_history_records_dataset_external"),
+    )
+    dataset: Mapped[str] = mapped_column(String(40))
+    external_id: Mapped[str] = mapped_column(String(80))
+    country_a: Mapped[str] = mapped_column(String(2), index=True)  # ISO2; the seller in an arms sale notice
+    country_b: Mapped[str] = mapped_column(String(2), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    day: Mapped[date | None] = mapped_column(Date)
+    subtype: Mapped[str | None] = mapped_column(String(40))
+    certainty: Mapped[str] = mapped_column(String(20))  # document | press | press_weak
+    title: Mapped[str | None] = mapped_column(Text)
+    value_usd: Mapped[int | None] = mapped_column(BigInteger)
+    url: Mapped[str | None] = mapped_column(Text)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Translation(UUIDPk, Base):

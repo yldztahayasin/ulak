@@ -18,6 +18,8 @@ import type {
   CountryPair,
   CountryProfile,
   StateTopics,
+  PastTies,
+  CountryPatterns,
   EventDetail,
   EventListItem,
   EventVerification,
@@ -278,6 +280,20 @@ export function useStateTopics(iso2: string, partner?: string) {
   return useQuery({
     queryKey: ["state-topics", iso2, partner ?? null],
     queryFn: () => api<StateTopics>(`/countries/${encodeURIComponent(iso2)}/acts`, { params: partner ? { partner } : {} }),
+  });
+}
+
+export function usePastTies(iso2: string, partner?: string) {
+  return useQuery({
+    queryKey: ["past-ties", iso2, partner ?? null],
+    queryFn: () => api<PastTies>(`/countries/${encodeURIComponent(iso2)}/history`, { params: partner ? { partner } : {} }),
+  });
+}
+
+export function usePatterns(country?: string) {
+  return useQuery({
+    queryKey: ["patterns", country ?? null],
+    queryFn: () => api<CountryPatterns>("/stats/patterns", { params: country ? { country } : {} }),
   });
 }
 

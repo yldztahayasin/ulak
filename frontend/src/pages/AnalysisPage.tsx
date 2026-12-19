@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Patterns } from "../features/analysis/Patterns";
 import { BarList, ProvenanceNote, Stat } from "../features/analysis/parts";
 import { categoryColor } from "../shared/geo";
 import { useCategories, useCountries, useOverview, useRanking } from "../shared/hooks";
@@ -52,6 +53,8 @@ export function AnalysisPage() {
       <h1 className="text-xl font-semibold text-slate-100">{t("analysis.title")}</h1>
       <p className="text-xs text-slate-400">{t("analysis.intro")}</p>
       {(ranking.error || ov.error) && <ErrorBox error={ranking.error ?? ov.error} />}
+
+      <Patterns />
 
       <Panel title={t("analysis.quality")}>
         {!dq ? (

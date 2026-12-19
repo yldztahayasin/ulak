@@ -40,6 +40,8 @@ ENDPOINTS: dict[str, int] = {
     "/countries/TR/profile": 400,
     "/relations/TR/US": 400,
     "/countries/TR/acts": 600,
+    "/countries/TR/history": 400,
+    "/stats/patterns": 800,
     "/graph": 800,
     "/verification/queue": 400,
     "/queue/priority": 500,  # scores every pending report in memory

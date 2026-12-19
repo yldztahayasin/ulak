@@ -195,3 +195,9 @@ docker compose exec backup sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_restore -h db
 docker compose up -d
 ```
 - Git: yerel depo `main`; `.env*`, `datapacks/`, `geodata/`, `basemap/`, `geomodels/` dışarıda. Uzak depo özel kalmalı: `evals/relevance/labels.jsonl` yayıncı metni, `docker-compose.yml` kampüs iç adresi içerir.
+
+## 12. Geçmiş kayıtlar (`history_records`)
+- DCAD: `docker compose exec api python -m app.cli history dcad`. Correlates of War koşulları: ticari olmayan kullanım, atıf, dosyayı dağıtma yok; bu yüzden dosya depoya, tablo veri paketine girmez.
+- ABD bildirimleri: `docker compose exec api python -m app.cli history us-sales --from-year 2010`. Dakikada 10 istek; HTTP 429 gelirse durur, aynı komut kaldığı yerden sürer. Günlük görev yalnız son 45 güne bakar.
+- Harvard Dataverse'teki tatbikat verileri (CC0/CC BY) otomatik indirilmez: site `robots.txt` isteğini bot doğrulamasıyla karşılıyor. İndirme tarayıcıdan, elle.
+- SIPRI: yazılı izin gelmeden veri alınmaz (ticari olmayan kullanımda sınır veri setinin %10'u). İzin yazısı taslağı: `docs/sipri-izin-yazisi.md`.
