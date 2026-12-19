@@ -2,6 +2,7 @@ import { type Page, test as base, expect } from "@playwright/test";
 
 type Watch = { consoleErrors: string[]; external: string[]; serverErrors: string[]; expectStatus: Set<number> };
 
+
 /** Every test fails if the page logs an error, calls another origin, or gets a 5xx. */
 export const test = base.extend<{ watch: Watch }>({
   watch: [
@@ -20,6 +21,7 @@ export const test = base.extend<{ watch: Watch }>({
       });
       page.on("response", (r) => {
         if (r.status() >= 500) w.serverErrors.push(`${r.status()} ${r.url()}`);
+        if (r.status() === 404) console.log("404 URL:", r.url());
       });
       await use(w);
       expect(w.external, "requests to other origins").toEqual([]);
