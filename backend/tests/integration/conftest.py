@@ -4,6 +4,7 @@ The schema is created with Alembic (so migrations themselves are tested). Each t
 transaction that is rolled back afterwards.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from app.core.security import create_token, hash_password
 from app.db.session import get_db
 from app.main import app
 from app.models import Role, User
+from app.services import geodata
 from seeds.run import run as run_seeds
 
 BACKEND = Path(__file__).parents[2]
@@ -133,3 +135,57 @@ def admin_headers(db):
 def viewer_headers(db):
     u = _user(db, "viewer@test.local", "viewer")
     return {"Authorization": f"Bearer {create_token(str(u.id), 'access', u.token_version)}"}
+
+
+def _city(gid, name, alts, lat, lon, code, cc, a1, a2, pop):
+    cols = [str(gid), name, name, alts, str(lat), str(lon), "P", code, cc, "", a1, a2, "", "", str(pop), "", "", "", ""]
+    return "\t".join(cols)
+
+
+def _box(x0, y0, x1, y1):
+    return {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
+
+
+def _fc(features):
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {"type": "Feature", "properties": {"shapeName": n, "shapeID": sid, "shapeGroup": g}, "geometry": geom}
+            for n, sid, g, geom in features
+        ],
+    }
+
+
+@pytest.fixture()
+def gazetteer_files(tmp_path):
+    rows = [
+        _city(3169070, "Rome", "Roma,Rom,ROM", 41.8919, 12.5113, "PPLC", "IT", "07", "RM", 2318895),
+        _city(4219762, "Rome", "", 34.257, -85.1647, "PPL", "US", "GA", "115", 36303),
+        _city(4250542, "Springfield", "", 39.8017, -89.6437, "PPLA", "US", "IL", "167", 114394),
+        _city(4409896, "Springfield", "", 37.2153, -93.2982, "PPLA2", "US", "MO", "077", 169176),
+        _city(706448, "Kherson", "Herson,Херсон", 46.6354, 32.6169, "PPLA", "UA", "14", "", 279131),
+    ]
+    (tmp_path / "cities500.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (tmp_path / "admin1CodesASCII.txt").write_text(
+        "IT.07\tLatium\tLatium\t3174976\nUS.GA\tGeorgia\tGeorgia\t4197000\nUS.IL\tIllinois\tIllinois\t4896861\n"
+        "US.MO\tMissouri\tMissouri\t4398678\nUA.14\tKherson\tKherson\t706442\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "admin2Codes.txt").write_text("IT.07.RM\tRoma\tRoma\t3169069\n", encoding="utf-8")
+    adm1 = _fc(
+        [
+            ("Lazio", "ITA-ADM1-1", "ITA", _box(11.4, 40.8, 14.0, 42.9)),
+            ("Kherson Oblast", "UKR-ADM1-1", "UKR", _box(31.5, 45.9, 35.0, 47.6)),
+        ]
+    )
+    adm2 = _fc([("Roma", "ITA-ADM2-1", "ITA", _box(11.9, 41.4, 13.2, 42.3))])
+    (tmp_path / "geoBoundariesCGAZ_ADM1.geojson").write_text(json.dumps(adm1), encoding="utf-8")
+    (tmp_path / "geoBoundariesCGAZ_ADM2.geojson").write_text(json.dumps(adm2), encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture()
+def gazetteer(db, gazetteer_files):
+    report = geodata.import_all(db, gazetteer_files)
+    db.flush()
+    return report

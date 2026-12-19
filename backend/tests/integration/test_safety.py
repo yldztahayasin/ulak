@@ -6,7 +6,6 @@ from sqlalchemy import select
 
 from app.models import Event, GeoAdminArea, Notification, WatchZone
 from app.services import safety
-from tests.integration.test_geocoding import gazetteer, gazetteer_files  # noqa: F401 - fixtures
 from tests.integration.test_verification import TEXT, _process, _source
 from tests.unit.test_ai_unit import _x
 

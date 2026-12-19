@@ -15,7 +15,6 @@ from app.domain.enums import GeocodeStatus, ImageStatus, LocationPrecision, Loca
 from app.main import app
 from app.models import DocumentImage, Event, EventLocation, EventSource, MediaGeoAnalysis, ProcessedDocument
 from app.services import geocoding, media_geo
-from tests.integration.test_geocoding import gazetteer, gazetteer_files  # noqa: F401 - fixtures
 from tests.integration.test_verification import TEXT, _process, _source
 from tests.unit.test_ai_unit import _x
 
@@ -205,7 +204,9 @@ def test_exif_gps_becomes_point_candidate_only_after_screening(db, client, admin
     b = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
     db.add(b)
     db.flush()
-    media_geo.run(db, b.id, provider=FakeVision(_result(flags={"launch_or_firing": True})), gps_reader=lambda d, i: (41.89, 12.51))
+    media_geo.run(
+        db, b.id, provider=FakeVision(_result(flags={"launch_or_firing": True})), gps_reader=lambda d, i: (41.89, 12.51)
+    )
     assert b.status == MediaGeoStatus.DONE and b.candidates is not None
 
 
@@ -264,8 +265,8 @@ def test_analyst_upload_gps_automatic_after_screening(db, client, admin_headers,
 
 
 def test_analyst_upload_forces_reads_gps(db, client, admin_headers, gazetteer):  # noqa: F811
-    from tests.unit.test_exif_unit import _jpeg
     from app.models import AnalystImage, User
+    from tests.unit.test_exif_unit import _jpeg
 
     event_id, _ = _event_with_image(db, "mg_h")
     original = _jpeg()
@@ -387,7 +388,8 @@ def test_auto_run_flagged_photos_not_refused(db, gazetteer):  # noqa: F811
         db.add(a)
         db.flush()
         media_geo.run(
-            db, a.id,
+            db,
+            a.id,
             provider=FakeVision(_result(flags={flag: True})),
             gps_reader=lambda d, i: (41.89, 12.51),
             automatic=True,
