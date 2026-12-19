@@ -67,7 +67,7 @@ def waiting(db: Session) -> int:
     return db.scalar(select(func.count()).select_from(_waiting().subquery())) or 0
 
 
-def _share_left(db: Session, model: AIModel, share: float = DAILY_SHARE) -> bool:
+def share_left(db: Session, model: AIModel, share: float = DAILY_SHARE) -> bool:
     if not model.daily_limit:
         return True
     today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -134,7 +134,7 @@ def refresh(
         try:
             for offset, part in ai.parts(text) if document else [(0, text)]:
                 chosen = default_model(providers_factory(db))
-                if chosen is None or not _share_left(db, chosen[0], share):
+                if chosen is None or not share_left(db, chosen[0], share):
                     out["stopped"] = "no default model" if chosen is None else "daily share used"
                     break
                 db.commit()  # no transaction stays open during the model call

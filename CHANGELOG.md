@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Added (YZ değerlendirmesi) — 2026-12-19
+- `country_assessments` (migration `0027`, istem `assess-v1`): ülke çifti için YZ'nin 3 aylık davranış beklentisi, gerekçe, izlenecek işaretler, karşı senaryo ve bilinmeyenler; her ifade numaralı kanıta bağlı. Her çalıştırma yeni satırdır, eskiler saklanır.
+- `GET|POST /relations/{a}/{b}/assessment`, `POST /assessments/{id}/review` (analist onayı/reddi); örüntü listesinde ilk beklenti. Görev `stratos.ai.refresh_assessments` (saatlik; en az 2 kaynaklı ve değişen çiftler, çift başına günde en çok bir kez).
+
 ### Added (geçmiş kayıtlar ve örüntüler) — 2026-12-19
 - `history_records` (migration `0025`): haberlerden ayrı, açık veri setlerinden geçmiş kayıtlar. DCAD v1.0 (savunma anlaşmaları, 1980–2010) ve ABD silah satış bildirimleri (Federal Register API; taranmış eski yıllar okunamaz). `python -m app.cli history dcad|us-sales [--from-year Y]`; yeni bildirimler günlük görevle gelir. Veri paketine girmez.
 - `GET /countries/{iso2}/history[?partner=XX]` ve `GET /stats/patterns[?country=XX]`: bugünkü gelişmelerin geçmişle kural tabanlı karşılaştırması, sayılarıyla. Ülke ve ülke çifti sayfasında "Geçmiş"; analiz ve ülke sayfasında "Örüntüler".

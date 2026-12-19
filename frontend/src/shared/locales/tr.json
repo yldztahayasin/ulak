@@ -304,7 +304,7 @@
   "patterns": {
     "title": "Örüntüler: bugün ve geçmiş",
     "none": "Belirgin bir örüntü yok.",
-    "note": "Kuralla üretilir, tahmin veya kesin sonuç değildir. Son haberlerdeki gelişmeler geçmiş kayıtlarla karşılaştırılır; kaynağı çok olan çiftler önce gelir.",
+    "note": "Kuralla üretilir, kesin sonuç değildir; yalnız \"YZ beklentisi\" satırı YZ yorumudur. Son haberlerdeki gelişmeler geçmiş kayıtlarla karşılaştırılır; kaynağı çok olan çiftler önce gelir.",
     "now": "Haberlerde {{cooperation}} iş birliği, {{tension}} gerilim konusu ({{reports}} haber, {{sources}} kaynak).",
     "past": "Geçmişte {{list}}; son kayıt {{year}}.",
     "noPast": "Geçmiş veri setlerinde kayıt yok.",
@@ -346,7 +346,7 @@
     "sharedEvents": "Ortak olay",
     "roles": "Ülkelerin olaydaki rolü",
     "sharedRecent": "İki ülkenin birlikte geçtiği olaylar",
-    "pairNote": "Bu ekran iki ülkenin aynı olay kaydında birlikte geçmesini gösterir. İttifak, düşmanlık veya ilişkinin niteliği hakkında yargı içermez.",
+    "pairNote": "Sayılar iki ülkenin aynı olay kaydında birlikte geçmesini gösterir; ittifak veya düşmanlık ölçmez. Yorum yalnız \"YZ değerlendirmesi\" bölümündedir.",
     "quality": "Veri kalitesi",
     "withDate": "Olay tarihi belli",
     "withCountry": "Ülkesi belli",
@@ -875,5 +875,49 @@
   "ticker": {
     "label": "Son dakika",
     "aria": "Son gelen haberler"
+  },
+  "assess": {
+    "title": "YZ değerlendirmesi: nasıl hareket edebilirler?",
+    "make": "Değerlendirme hazırla",
+    "again": "Yeniden hazırla",
+    "pending": "Hazırlanıyor. Genellikle 1–2 dakika sürer; sayfa kendiliğinden yenilenir.",
+    "none": "Bu ülke çifti için henüz değerlendirme yok.",
+    "error": {
+      "no_present_acts": "Haberlerde bu iki ülke arasında son bir yıla ait gelişme kaydı yok; değerlendirme yapılmadı.",
+      "daily_limit": "Günlük YZ sınırı doldu; 03.00'ten sonra yeniden deneyin.",
+      "no_model": "Varsayılan YZ modeli açık değil.",
+      "model_unreachable": "YZ sunucusu şu an yanıt vermiyor ya da istek sınırı doldu; daha sonra yeniden deneyin.",
+      "unsupported_answer": "YZ'nin yanıtı kanıtlarla desteklenmediği için gösterilmiyor.",
+      "other": "Değerlendirme hazırlanamadı."
+    },
+    "confidence": {
+      "low": "Güven: düşük",
+      "medium": "Güven: orta",
+      "high": "Güven: yüksek"
+    },
+    "likelihood": {
+      "likely": "muhtemel",
+      "possible": "olası",
+      "unlikely": "zayıf olasılık"
+    },
+    "review": {
+      "confirmed": "Analist onayladı",
+      "rejected": "Analist reddetti"
+    },
+    "reviewNote": "Analist notu: {{note}}",
+    "outdated": "Bu değerlendirmeden sonra yeni gelişme geldi.",
+    "outlook": "Önümüzdeki {{n}} ayda beklenenler",
+    "reason": "Neden: {{text}}",
+    "signs": "İzlenecek işaretler: {{text}}",
+    "counter": "Tersi nasıl olabilir?",
+    "aims": "Ne istiyor görünüyorlar?",
+    "gaps": "Bilinmeyenler",
+    "evidence": "Dayandığı {{n}} kanıt",
+    "claim": "iddia: {{who}}",
+    "expected": "YZ beklentisi:",
+    "notePlaceholder": "Not (isteğe bağlı)",
+    "confirm": "Onayla",
+    "reject": "Reddet",
+    "note": "YZ yorumudur; doğrulanmış bilgi değildir. Yalnız bu sistemdeki kayıtlara dayanır, haberlerde olmayanı bilmez. Olasılık sözleri hesaplanmış yüzde değildir. Köşeli parantezdeki numaralar kanıtları gösterir."
   }
 }

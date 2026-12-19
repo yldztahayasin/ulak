@@ -9,6 +9,7 @@ import { useShallow } from "zustand/react/shallow";
 import { api } from "./api";
 import { pickFilters, toParams, useFilters } from "./filters";
 import type {
+  AssessmentState,
   AppNotification,
   AssistantQuery,
   Candidate,
@@ -294,6 +295,31 @@ export function usePatterns(country?: string) {
   return useQuery({
     queryKey: ["patterns", country ?? null],
     queryFn: () => api<CountryPatterns>("/stats/patterns", { params: country ? { country } : {} }),
+  });
+}
+
+export function useAssessment(a: string, b: string) {
+  return useQuery({
+    queryKey: ["assessment", a, b],
+    queryFn: () => api<AssessmentState>(`/relations/${a}/${b}/assessment`),
+    refetchInterval: (q) => (q.state.data?.pending ? 5000 : false),
+  });
+}
+
+export function useRequestAssessment(a: string, b: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<AssessmentState>(`/relations/${a}/${b}/assessment`, { method: "POST" }),
+    onSuccess: (d) => qc.setQueryData(["assessment", a, b], d),
+  });
+}
+
+export function useReviewAssessment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; review: "confirmed" | "rejected"; note: string }) =>
+      api(`/assessments/${id}/review`, { method: "POST", body }),
+    onSuccess: () => Promise.all(["assessment", "patterns"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }
 

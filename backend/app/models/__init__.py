@@ -35,6 +35,7 @@ from app.models.identity import (
 )
 from app.models.media_geo import AnalystImage, MediaGeoAnalysis
 from app.models.sources import (
+    CountryAssessment,
     DocumentImage,
     DocumentRelation,
     DocumentVideo,
@@ -89,6 +90,7 @@ __all__ = [
     "SystemSetting",
     "DocumentRelation",
     "HistoryRecord",
+    "CountryAssessment",
     "Translation",
     "User",
     "UserPreference",

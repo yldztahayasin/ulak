@@ -111,3 +111,9 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 
 ### EXIF ve kamera GPS (2026-12-18)
 EXIF yüklemede/indirmede otomatik özetlenir (zaman, kamera, lens, odak, diyafram, pozlama, ISO, flaş, boyut, yön, yazılım, GPS var/yok). GPS yalnız içerik elemesi geçtikten sonra okunur: askerî olmayan fotoğrafta nokta adayı (onayla `point`), askerî tesiste ilçe, reddedilen fotoğrafta hiç okunmaz. Analist yüklemesinin orijinali eleme bitince silinir.
+
+## Ülke çifti değerlendirmesi (`assess-v1`, 2026-12-19)
+- Girdi yalnız sistemdeki kayıtlar: G = son bir yılda iki ülke arasındaki gelişmeler (en çok 18), B = birinin üçüncü ülkelerle gelişmeleri (en çok 8), P = geçmiş veri setleri. Yalnız varsayılan sohbet modeli.
+- Elenen ifade: kanıt numarası yok/bilinmiyor, kanıtta olmayan sayı, konum/fırlatma/hedef ifadesi, AB yerine ABD. Özet ya da hiç beklenti kalmazsa değerlendirme gösterilmez; ifadeler düzeltilmez, atılır.
+- Kod sınırı: tek kaynağa dayanan beklenti "muhtemel" olamaz; 3'ten az kaynak → güven düşük; 5'ten az kaynak ya da 100'den çok okunmamış haber → en çok orta.
+- Denetlenmeyen: gerekçenin mantığı ve kaydın kendisinin doğruluğu (gelişme kayıtlarının ~%9'u hatalı/zayıftı). İsabet ölçülmedi.

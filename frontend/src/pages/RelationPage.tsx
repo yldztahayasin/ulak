@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { EventRow } from "../features/events/EventList";
 import { BarList, IndicatorTable, ProvenanceNote, Stat } from "../features/analysis/parts";
+import { Assessment } from "../features/analysis/Assessment";
 import { PastTies } from "../features/analysis/PastTies";
 import { StateTopics } from "../features/analysis/StateTopics";
 import { categoryColor } from "../shared/geo";
@@ -54,6 +55,8 @@ export function RelationPage() {
         </h1>
       </div>
       <p className="rounded border border-amber-700/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">{t("analysis.pairNote")}</p>
+
+      <Assessment a={A.iso2} b={B.iso2} />
 
       <Panel title={t("analysis.sharedReporting")}>
         <div className="grid grid-cols-2 gap-2 p-3 md:grid-cols-4">

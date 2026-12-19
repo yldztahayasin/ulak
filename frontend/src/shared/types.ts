@@ -343,6 +343,50 @@ export interface CountryPattern {
   sources: number;
   past: { agreements: number; exercises: number; sales: number; documents: number; last_year: number | null };
   example: StateAct;
+  expected: { text: string; likelihood: Likelihood; confidence: string; review: string | null } | null;
+}
+
+export type Likelihood = "likely" | "possible" | "unlikely";
+interface AssessedStatement {
+  text: string;
+  refs: string[];
+}
+
+/** An AI judgement about two countries. Every statement points at numbered evidence. */
+export interface AssessmentEvidence {
+  n: string;
+  said: string;
+  date?: string | null;
+  source: string | null;
+  url: string | null;
+  event_id?: string | null;
+  claimed_by?: string | null;
+}
+
+export interface CountryAssessment {
+  id: string;
+  content: {
+    summary: AssessedStatement;
+    aims: (AssessedStatement & { country: string })[];
+    outlook: (AssessedStatement & { country: string; likelihood: Likelihood; reason: string; signs: string[] })[];
+    counter: AssessedStatement | null;
+    gaps: string[];
+    confidence: "low" | "medium" | "high";
+    confidence_reason: string;
+    horizon_months: number;
+  };
+  evidence: AssessmentEvidence[];
+  model_version: string;
+  created_at: string;
+  review: "confirmed" | "rejected" | null;
+  review_note: string | null;
+}
+
+export interface AssessmentState {
+  pending: boolean;
+  error: string | null;
+  outdated: boolean;
+  assessment: CountryAssessment | null;
 }
 
 export interface CountryPatterns {

@@ -304,7 +304,7 @@
   "patterns": {
     "title": "Patterns: present and past",
     "none": "No pattern stands out.",
-    "note": "Made by rules; neither a forecast nor a firm conclusion. Developments in recent reports are compared with past records; pairs with more sources come first.",
+    "note": "Made by rules; neither a forecast nor a firm conclusion. Developments in recent reports are compared with past records; pairs with more sources come first. Only the \"AI expects\" line is an AI judgement.",
     "now": "In the reports: {{cooperation}} cooperation and {{tension}} tension topics ({{reports}} reports, {{sources}} sources).",
     "past": "In the past: {{list}}; last record {{year}}.",
     "noPast": "No record in the past datasets.",
@@ -346,7 +346,7 @@
     "sharedEvents": "Shared events",
     "roles": "Country roles in events",
     "sharedRecent": "Events mentioning both countries",
-    "pairNote": "This view shows the two countries appearing in the same event record. It makes no judgement about alliance, hostility or the nature of the relationship.",
+    "pairNote": "The counts show how often both countries appear in the same event record; they do not measure alliance or hostility. Only the \"AI assessment\" section contains a judgement.",
     "quality": "Data quality",
     "withDate": "Event date known",
     "withCountry": "Country known",
@@ -875,5 +875,49 @@
   "ticker": {
     "label": "Latest",
     "aria": "Latest reports"
+  },
+  "assess": {
+    "title": "AI assessment: how may they act?",
+    "make": "Prepare an assessment",
+    "again": "Prepare again",
+    "pending": "In preparation. It usually takes 1–2 minutes; the page refreshes by itself.",
+    "none": "There is no assessment of this pair yet.",
+    "error": {
+      "no_present_acts": "The news holds no act between these two states in the last year; no assessment was made.",
+      "daily_limit": "The daily AI limit is used up; try again after 03:00 (Istanbul).",
+      "no_model": "The default AI model is not enabled.",
+      "model_unreachable": "The AI server does not answer now or its request limit is used up; try again later.",
+      "unsupported_answer": "The AI's answer is not shown because the evidence does not support it.",
+      "other": "The assessment could not be prepared."
+    },
+    "confidence": {
+      "low": "Confidence: low",
+      "medium": "Confidence: medium",
+      "high": "Confidence: high"
+    },
+    "likelihood": {
+      "likely": "likely",
+      "possible": "possible",
+      "unlikely": "unlikely"
+    },
+    "review": {
+      "confirmed": "Confirmed by an analyst",
+      "rejected": "Rejected by an analyst"
+    },
+    "reviewNote": "Analyst's note: {{note}}",
+    "outdated": "New acts were reported after this assessment.",
+    "outlook": "Expected in the next {{n}} months",
+    "reason": "Why: {{text}}",
+    "signs": "Signs to watch: {{text}}",
+    "counter": "How could it turn out differently?",
+    "aims": "What do they appear to want?",
+    "gaps": "Not known",
+    "evidence": "The {{n}} pieces of evidence used",
+    "claim": "claim: {{who}}",
+    "expected": "AI expects:",
+    "notePlaceholder": "Note (optional)",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "note": "An AI judgement, written in Turkish, not verified information. It rests only on the records in this system. Words of likelihood are not calculated percentages. Numbers in brackets point at the evidence."
   }
 }

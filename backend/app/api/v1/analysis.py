@@ -5,10 +5,12 @@ whether demo data is included and when it was generated. Event counts measure th
 reporting* from the configured sources, not real-world frequency or importance.
 """
 
+import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.deps import DbSession, require_permission
@@ -18,6 +20,7 @@ from app.domain.relations import ORGANIZATIONS
 from app.models import (
     Category,
     Country,
+    CountryAssessment,
     Event,
     EventCountry,
     EventOrganization,
@@ -27,7 +30,7 @@ from app.models import (
     User,
 )
 from app.schemas.events import EventListItem
-from app.services import history, indicators
+from app.services import assessments, audit, history, indicators
 from app.services import relations as relations_service
 
 router = APIRouter(tags=["analysis"])
@@ -165,7 +168,66 @@ def country_history(iso2: str, db: DbSession, user: Reader, partner: str | None 
 @router.get("/stats/patterns")
 def country_patterns(db: DbSession, user: Reader, country: str | None = None, include_demo: bool = False) -> dict:
     """Country pairs whose present reports stand out against the past records, with the counts behind each entry."""
-    return history.patterns(db, _country_or_404(db, country).iso2 if country else None, include_demo)
+    out = history.patterns(db, _country_or_404(db, country).iso2 if country else None, include_demo)
+    expected = assessments.headlines(db)
+    for p in out["patterns"]:
+        p["expected"] = expected.get((p["a"], p["b"]))
+    return out
+
+
+def _pair_or_error(db, a: str, b: str) -> tuple[str, str]:
+    x, y = _country_or_404(db, a).iso2, _country_or_404(db, b).iso2
+    if x == y:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two different countries are required")
+    return x, y
+
+
+@router.get("/relations/{a}/{b}/assessment")
+def pair_assessment(a: str, b: str, db: DbSession, user: Reader) -> dict:
+    """What the AI expects the two countries to do, with the numbered evidence. A judgement, not a fact."""
+    return assessments.read(db, *_pair_or_error(db, a, b))
+
+
+@router.post("/relations/{a}/{b}/assessment", status_code=status.HTTP_202_ACCEPTED)
+def request_assessment(
+    a: str, b: str, db: DbSession, user: Annotated[User, Depends(require_permission("assistant:use"))]
+) -> dict:
+    """Made on the AI worker (one or two model calls); the client polls the GET above."""
+    from app.workers.tasks import assess_countries
+
+    pair = _pair_or_error(db, a, b)
+    if not assessments.read(db, *pair)["pending"]:
+        assess_countries.delay(str(assessments.request(db, *pair, user.id).id))
+    return assessments.read(db, *pair)
+
+
+class AssessmentReview(BaseModel):
+    review: Literal["confirmed", "rejected"]
+    note: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/assessments/{assessment_id}/review")
+def review_assessment(
+    assessment_id: uuid.UUID,
+    body: AssessmentReview,
+    db: DbSession,
+    user: Annotated[User, Depends(require_permission("events:review"))],
+) -> dict:
+    row = db.get(CountryAssessment, assessment_id)
+    if row is None or row.status != "done":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    row.review, row.review_note = body.review, (body.note or "").strip() or None
+    row.reviewed_by, row.reviewed_at = user.id, datetime.now(UTC)
+    audit.record(
+        db,
+        "assessment.review",
+        user=user,
+        entity_type="country_assessment",
+        entity_id=row.id,
+        diff={"review": body.review, "pair": [row.country_a, row.country_b]},
+    )
+    db.commit()
+    return assessments.item(row)
 
 
 @router.get("/relations/{a}/{b}")

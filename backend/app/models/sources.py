@@ -209,6 +209,34 @@ class HistoryRecord(UUIDPk, Base):
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class CountryAssessment(UUIDPk, Base):
+    """What the AI expects two countries to do (services/assessments.py). A row per run; never overwritten."""
+
+    __tablename__ = "country_assessments"
+    __table_args__ = (Index("ix_country_assessments_pair", "country_a", "country_b", "created_at"),)
+    country_a: Mapped[str] = mapped_column(String(2))  # ISO2, sorted
+    country_b: Mapped[str] = mapped_column(String(2))
+    status: Mapped[str] = mapped_column(String(20))  # queued | running | done | failed
+    content: Mapped[dict | None] = mapped_column(JSONB)  # checked answer (ai/assessments.py check)
+    evidence: Mapped[list | None] = mapped_column(JSONB)  # the numbered evidence as it was given to the model
+    evidence_hash: Mapped[str | None] = mapped_column(String(64))
+    confidence: Mapped[str | None] = mapped_column(String(10))
+    model_version: Mapped[str | None] = mapped_column(String(120))
+    prompt_version: Mapped[str | None] = mapped_column(String(40))
+    error: Mapped[str | None] = mapped_column(String(60))
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review: Mapped[str | None] = mapped_column(String(20))  # confirmed | rejected, by a person
+    review_note: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Translation(UUIDPk, Base):
     """Machine/human translations kept separate from original text."""
 

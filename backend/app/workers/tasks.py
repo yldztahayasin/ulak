@@ -200,6 +200,34 @@ def import_us_arms_sales() -> dict:
         return history.import_us_sales(db, _http())
 
 
+@celery_app.task(name="stratos.assistant.assess_countries")
+def assess_countries(assessment_id: str) -> str:
+    """Asked for by a person: on the `assistant` queue, ahead of batch work."""
+    from app.models import CountryAssessment
+    from app.services import assessments, pipeline
+
+    with get_sessionmaker()() as db:
+        row = db.get(CountryAssessment, uuid.UUID(assessment_id))
+        if row is None or row.status != "queued":
+            return "skipped"
+        try:
+            return assessments.make(db, row, pipeline.chat_providers)
+        except Exception:
+            db.rollback()
+            row = db.get(CountryAssessment, uuid.UUID(assessment_id))
+            row.status, row.error = "failed", "internal"
+            db.commit()
+            raise
+
+
+@celery_app.task(name="stratos.ai.refresh_assessments")
+def refresh_assessments() -> dict:
+    from app.services import assessments, pipeline
+
+    with get_sessionmaker()() as db:
+        return assessments.refresh(db, pipeline.chat_providers)
+
+
 @celery_app.task(name="stratos.ai.match_backfill")
 def match_backfill(batch_size: int = 50) -> dict:
     """Match/assess events that have not been through Phase 5 matching yet (e.g. created before it existed).

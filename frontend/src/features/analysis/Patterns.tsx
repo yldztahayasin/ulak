@@ -5,6 +5,7 @@ import { useCountries, usePatterns } from "../../shared/hooks";
 import { useLocalized } from "../../shared/i18n";
 import type { CountryPattern } from "../../shared/types";
 import { Badge, ErrorBox, Loading, Panel } from "../../shared/ui";
+import { LIKELIHOOD_TONE } from "./Assessment";
 import { DatasetNote } from "./PastTies";
 
 const SHOWN = 10;
@@ -52,6 +53,12 @@ export function Patterns({ iso2 }: { iso2?: string }) {
                       })
                     : t("patterns.noPast")}
                 </div>
+                {p.expected && (
+                  <Link className="my-1 block border-l-2 border-sky-700 pl-2 text-xs text-slate-200 hover:underline" to={`/relations/${a}/${b}`}>
+                    <span className="text-slate-400">{t("assess.expected")}</span> {p.expected.text}
+                    <Badge className={`ml-1 ${LIKELIHOOD_TONE[p.expected.likelihood]}`}>{t(`assess.likelihood.${p.expected.likelihood}`)}</Badge>
+                  </Link>
+                )}
                 <div className="text-xs text-slate-500">
                   {t("patterns.example")}{" "}
                   {e.event_id ? (

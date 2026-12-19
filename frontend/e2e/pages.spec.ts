@@ -76,6 +76,7 @@ test("past ties and patterns are shown with the years they cover", async ({ page
   await login(page);
   await page.goto("/relations/TR/US");
   await expect(page.getByTestId("past-ties")).toContainText("veri setlerinden");
+  await expect(page.getByTestId("assessment")).toContainText("doğrulanmış bilgi değildir");
   await page.goto("/analysis");
   await expect(page.getByTestId("patterns")).toContainText("Kuralla üretilir");
 });

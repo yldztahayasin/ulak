@@ -35,6 +35,7 @@ celery_app.conf.update(
         # Turkish titles that could not be translated when the event was created (model unreachable).
         "ai-translate-titles": {"task": "stratos.ai.translate_titles", "schedule": 600.0},
         # Acts between states ("who did what with whom"), one model call per event report.
+        "ai-refresh-assessments": {"task": "stratos.ai.refresh_assessments", "schedule": 3600.0},
         "ai-extract-relations": {"task": "stratos.ai.extract_relations", "schedule": 600.0},
         # Phase 5: events not yet matched (backfill / safety net); new events are matched inline by the pipeline.
         "ai-match-backfill": {"task": "stratos.ai.match_backfill", "schedule": 600.0},

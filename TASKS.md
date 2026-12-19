@@ -204,6 +204,8 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 - [x] Ülkeler arası ilişki kaydı ve konu gruplama (2026-12-19)
 - [x] Geçmiş kayıtlar (DCAD, ABD satış bildirimleri), örüntüler, kategorilerde tümünü seç (2026-12-19)
 - [x] Tatbikat veri setleri (JME, Rusya) ve yüklenen belgelerden örüntü (2026-12-19)
+- [x] Ülke çifti YZ değerlendirmesi (2026-12-19)
+- [ ] YZ değerlendirmelerini 3 ay sonra gerçekleşenle karşılaştırma (isabet ölçümü)
 - [ ] SIPRI: yazılı izin sonrası
 - [ ] İlişki örüntüleri: geçmiş veri (SIPRI vb., önce kullanım koşulları), eğilim hesabı, analist onaylı değerlendirme notu
 - [ ] Türkçe özetlerin kalitesini ölç (hâlâ analizle birlikte yazılıyor)
