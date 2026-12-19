@@ -129,7 +129,7 @@ test.describe("write flows (E2E stack only)", () => {
     await login(page);
     await page.goto(`/events/${fx.split_event_id}`);
     const panel = page.getByTestId("media-geo");
-    await expect(panel).toContainText("konumlandırılmaz"); // the forces / launch rule is stated up front
+    await expect(panel).toContainText("Konum yalnız siz bir öneriyi onaylayınca eklenir"); // nothing is placed without approval
     await expect(panel.getByRole("button", { name: "Konum önerisi al" }).first()).toBeVisible();
     const ctx = await browser.newContext();
     const viewer = await ctx.newPage();

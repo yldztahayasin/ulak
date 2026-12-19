@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Changed (bilgi grafiği yeniden tasarlandı) — 2026-12-19
+- Ülke/kuruluş seçilince adım adım açılan harita: taraf → konular (kategori) → olaylar → olayda geçenler. Aynı anda tek konu ve tek olay açık; olaylar 10'ar gelir.
+- İkinci taraf seçilebilir ("Türkiye ile İsrail"): yalnız ortak olaylar kalır; seçim adreste durur (`?center=…&with=…`). Dönem: tüm tarihler / son 30 / son 7 gün.
+- Genel görünümde her düğümün yalnız en güçlü 2 bağı çizilir (çizilen ve toplam sayı yazar); tıklanan düğümün haritası açılır. Aynı veri hep aynı yerleşimi verir.
+- `GET /graph` `limit` üst sınırı 40 → 200.
+
 ### Added (YZ değerlendirmesi) — 2026-12-19
 - `country_assessments` (migration `0027`, istem `assess-v3`): ülke çifti için YZ'nin 3 aylık davranış beklentisi, gerekçe, izlenecek işaretler, karşı senaryo ve bilinmeyenler; her ifade numaralı kanıta bağlı. Her çalıştırma yeni satırdır, eskiler saklanır.
 - `GET|POST /relations/{a}/{b}/assessment`, `POST /assessments/{id}/review` (analist onayı/reddi); örüntü listesinde ilk beklenti. Görev `stratos.ai.refresh_assessments` (saatlik; en az 2 kaynaklı ve değişen çiftler, çift başına günde en çok bir kez).

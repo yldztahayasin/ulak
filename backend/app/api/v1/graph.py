@@ -2,7 +2,8 @@
 
 Edges come only from records already extracted with evidence (event_countries / event_organizations) or from
 human/system event relationships. Co-occurrence edges mean "appear in the same event record", nothing more.
-No inference, no external data. Node counts are capped so the graph stays readable.
+No inference, no external data. The page draws a simplified view
+(strongest links, events opened topic by topic) and says how much of the whole is shown.
 """
 
 import uuid
@@ -20,7 +21,7 @@ from app.models import Country, Event, EventCountry, EventOrganization, EventRel
 router = APIRouter(tags=["graph"])
 Reader = Annotated[User, Depends(require_permission("events:read"))]
 
-MAX_EVENTS = 40
+MAX_EVENTS = 200  # the page groups them by topic and opens ten at a time
 OVERVIEW_NODES = 40
 # Edges shown between events; candidates/split markers are review artefacts, not knowledge.
 EVENT_LINKS = (RelationshipType.RELATED, RelationshipType.FOLLOW_UP, RelationshipType.SUPERSEDES)

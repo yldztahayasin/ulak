@@ -41,6 +41,25 @@ test("admin sees the AI queue: summary, filters, pending list (read only)", asyn
   await expect(page.locator("main table, main").first()).toContainText(/Sıra|Bu süzgeçle haber yok/);
 });
 
+test("graph: topic → event → party opens step by step, a party narrows to the pair (read only)", async ({ page }) => {
+  await login(page);
+  await page.goto("/graph");
+  await page.getByLabel("Ülke veya kuruluş yaz…").fill("türki");
+  await page.getByTestId("party-options").getByRole("button", { name: /^Türkiye/ }).first().click();
+  await expect(page).toHaveURL(/center=country(:|%3A)TR/);
+  await page.getByLabel(/ikinci taraf/).click(); // offers who appears with Türkiye, no typing needed
+  await page.getByTestId("party-options").getByRole("button").first().click();
+  await expect(page).toHaveURL(/with=/);
+  await page.getByTestId("graph-event").first().click();
+  await expect(page.getByRole("link", { name: "Olay sayfası" })).toHaveAttribute("href", /^\/events\//);
+  await page.locator('[data-testid="graph-party"][aria-pressed="true"]').click(); // clicking the second party again releases it
+  await expect(page).not.toHaveURL(/with=/);
+  const topic = page.getByTestId("graph-topic").first();
+  await expect(topic).toHaveAttribute("aria-expanded", "true");
+  await topic.click();
+  await expect(page.getByTestId("graph-event")).toHaveCount(0);
+});
+
 test("statistics always carry their data provenance", async ({ page }) => {
   await login(page);
   await page.goto("/analysis");

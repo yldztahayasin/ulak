@@ -1,20 +1,21 @@
-import { GraphChart } from "echarts/charts";
-import { LegendComponent, TooltipComponent } from "echarts/components";
-import * as echarts from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ProvenanceNote } from "../features/analysis/parts";
-import { useCountries, useGraph, useOrgSearch } from "../shared/hooks";
+import { MindMap } from "../features/graph/MindMap";
+import { partnersOf, strongestLinks, topicsOf } from "../features/graph/model";
+import { NetworkChart } from "../features/graph/NetworkChart";
+import { type Party, PartyPicker } from "../features/graph/PartyPicker";
+import { useCountries, useGraph } from "../shared/hooks";
 import { useLocalized } from "../shared/i18n";
 import type { GraphNode } from "../shared/types";
-import { ErrorBox, Loading, Panel } from "../shared/ui";
+import { cx, ErrorBox, Loading, Panel } from "../shared/ui";
 
-echarts.use([GraphChart, TooltipComponent, LegendComponent, CanvasRenderer]);
+const PERIODS = [null, 30, 7] as const; // days
 
-const COLORS = { country: "#38bdf8", organization: "#a78bfa", event: "#f59e0b" } as const;
-const TYPES = ["country", "organization", "event"] as const;
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+}
 
 export function GraphPage() {
   const { t } = useTranslation();
@@ -22,164 +23,124 @@ export function GraphPage() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const center = params.get("center");
-  const q = useGraph(center);
+  const other = params.get("with");
+  const eventCenter = !!center?.startsWith("event:");
+  const [days, setDays] = useState<(typeof PERIODS)[number]>(null);
+  const q = useGraph(center, eventCenter ? 30 : 200);
   const countries = useCountries();
-  const [orgQ, setOrgQ] = useState("");
-  const orgs = useOrgSearch(orgQ);
-  const ref = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts | null>(null);
+  // the previous answer stays in the query while a new one loads; never draw it under the new center's name
+  const data = q.data && q.data.center === center ? q.data : undefined;
 
   const label = useMemo(
     () => (n: GraphNode) => {
       if (n.type === "country") return loc.lang === "tr" ? (n.label_tr ?? n.label) : n.label;
       if (n.type === "event") return loc.title({ title: n.label, title_tr: n.label_tr ?? null, title_en: n.label_en ?? null });
-      return n.acronym ? `${n.label} (${n.acronym})` : n.label;
+      return n.acronym && n.acronym !== n.label && !n.label.includes(`(${n.acronym})`) ? `${n.label} (${n.acronym})` : n.label;
     },
     [loc],
   );
+  const nameOf = (id: string | null) => {
+    if (!id) return null;
+    const n = data?.nodes.find((x) => x.id === id);
+    return n ? label(n) : loc.name(countries.data?.find((c) => `country:${c.iso2}` === id)) || "…";
+  };
 
-  const option = useMemo(() => {
-    const g = q.data;
-    if (!g) return null;
-    const maxW = Math.max(1, ...g.nodes.map((n) => n.weight));
-    return {
-      tooltip: {
-        formatter: (p: { dataType: string; data: { name?: string; fullName?: string; kind?: string; value?: number; type?: string; role?: string } }) =>
-          p.dataType === "node"
-            ? `${echarts.format.encodeHTML(p.data.fullName ?? "")}<br/>${t(`graph.type.${p.data.kind}`)} · ${p.data.value}`
-            : `${t(`graph.edge.${p.data.type}`, p.data.type ?? "")}${p.data.role ? ` (${echarts.format.encodeHTML(t(`analysis.role.${p.data.role}`, p.data.role))})` : ""} · ${p.data.value}`,
-      },
-      legend: [{ data: TYPES.map((k) => t(`graph.type.${k}`)), textStyle: { color: "#57524a" }, top: 4 }],
-      series: [
-        {
-          type: "graph",
-          layout: "force",
-          roam: true,
-          draggable: true,
-          force: { repulsion: 180, edgeLength: [40, 140], gravity: 0.08 },
-          categories: TYPES.map((k) => ({ name: t(`graph.type.${k}`), itemStyle: { color: COLORS[k] } })),
-          label: { show: true, position: "right", color: "#2e2b27", fontSize: 10, width: 160, overflow: "truncate" },
-          lineStyle: { color: "#9a9489", opacity: 0.7, curveness: 0.05 },
-          emphasis: { focus: "adjacency" },
-          data: g.nodes.map((n) => {
-            const full = label(n);
-            return {
-              id: n.id,
-              name: full.length > 40 ? `${full.slice(0, 38)}…` : full,
-              fullName: full,
-              kind: n.type,
-              value: n.weight,
-              category: TYPES.indexOf(n.type),
-              symbol: n.type === "event" ? "rect" : "circle",
-              symbolSize: (n.center ? 34 : 10) + 22 * Math.sqrt(n.weight / maxW),
-              itemStyle: n.center ? { borderColor: "#141311", borderWidth: 2 } : undefined,
-              label: { show: n.type !== "event" || g.nodes.length < 25 },
-            };
-          }),
-          links: g.edges.map((e) => ({
-            source: e.source,
-            target: e.target,
-            value: e.weight,
-            type: e.type,
-            role: e.role,
-            lineStyle: { width: Math.min(6, 0.8 + e.weight), type: e.type === "co_occurrence" ? "solid" : e.type === "involves" || e.type === "mentions" ? "dashed" : "solid", color: ["related", "follow_up", "supersedes"].includes(e.type) ? "#f472b6" : undefined },
-          })),
-        },
-      ],
-    };
-  }, [q.data, label, t]);
+  const partners = useMemo<Party[]>(
+    () => (data ? partnersOf(data).map((n) => ({ id: n.id, name: label(n), type: n.type as Party["type"], count: n.weight })) : []),
+    [data, label],
+  );
+  const network = useMemo(() => {
+    if (!data || (center && !eventCenter)) return null;
+    return center ? data : strongestLinks(data);
+  }, [data, center, eventCenter]);
+  const topics = useMemo(
+    () => (data && center && !eventCenter ? topicsOf(data, other, days === null ? null : daysAgo(days)) : null),
+    [data, center, eventCenter, other, days],
+  );
+  const found = topics?.reduce((sum, x) => sum + x.events.length, 0) ?? 0;
 
-  useEffect(() => {
-    if (!ref.current) return;
-    chart.current = echarts.init(ref.current, undefined, { renderer: "canvas" });
-    const ro = new ResizeObserver(() => chart.current?.resize());
-    ro.observe(ref.current);
-    chart.current.on("click", (p) => {
-      const d = p.data as { id?: string } | undefined;
-      if (p.dataType !== "node" || !d?.id) return;
-      if (d.id.startsWith("event:")) nav(`/events/${d.id.slice(6)}`);
-      else setParams({ center: d.id });
-    });
-    return () => {
-      ro.disconnect();
-      chart.current?.dispose();
-    };
-  }, [nav, setParams]);
-
-  useEffect(() => {
-    if (option) chart.current?.setOption(option, true);
-  }, [option]);
-
-  const centerNode = q.data?.nodes.find((n) => n.id === center);
+  const go = (c: string | null, w: string | null = null) => setParams({ ...(c ? { center: c } : {}), ...(c && w ? { with: w } : {}) });
 
   return (
     <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-2 text-xl font-semibold text-slate-100">{t("graph.title")}</h1>
-        <select
-          className="input w-56 py-1 text-xs"
-          value={center?.startsWith("country:") ? center : ""}
-          onChange={(e) => setParams(e.target.value ? { center: e.target.value } : {})}
-          aria-label={t("graph.pickCountry")}
-        >
-          <option value="">{t("graph.pickCountry")}</option>
-          {(countries.data ?? []).map((c) => (
-            <option key={c.iso2} value={`country:${c.iso2}`}>
-              {loc.name(c)}
-            </option>
-          ))}
-        </select>
-        <div className="relative">
-          <input className="input w-56 py-1 text-xs" placeholder={t("graph.pickOrg")} value={orgQ} onChange={(e) => setOrgQ(e.target.value)} />
-          {orgQ.length >= 2 && (orgs.data?.length ?? 0) > 0 && (
-            <ul className="absolute z-10 mt-1 w-72 rounded border border-slate-700 bg-slate-900 text-xs shadow-lg">
-              {orgs.data!.map((o) => (
-                <li key={o.id}>
-                  <button
-                    className="block w-full px-2 py-1 text-left hover:bg-slate-800"
-                    onClick={() => {
-                      setParams({ center: `org:${o.id}` });
-                      setOrgQ("");
-                    }}
-                  >
-                    {o.name}
-                    {o.acronym && ` (${o.acronym})`} <span className="text-slate-500">· {o.events}</span>
-                  </button>
-                </li>
+        <PartyPicker
+          value={nameOf(center)}
+          placeholder={t("graph.pickFirst")}
+          suggestions={center ? [] : partners.slice(0, 12)}
+          onPick={(id) => go(id)}
+          onClear={() => go(other)}
+        />
+        {center && !eventCenter && (
+          <>
+            <span className="text-sm text-slate-400">{t("graph.and")}</span>
+            <PartyPicker
+              value={nameOf(other)}
+              placeholder={t("graph.pickSecond")}
+              suggestions={partners.slice(0, 30)}
+              onPick={(id) => go(center, id)}
+              onClear={() => go(center)}
+            />
+            <div className="ml-auto flex gap-1" role="group" aria-label={t("graph.period.label")}>
+              {PERIODS.map((d) => (
+                <button key={d ?? "all"} className={cx("btn-ghost text-xs", days === d && "bg-slate-800 font-semibold")} aria-pressed={days === d} onClick={() => setDays(d)}>
+                  {d === null ? t("graph.period.all") : t("graph.period.days", { count: d })}
+                </button>
               ))}
-            </ul>
-          )}
-        </div>
-        {center && (
-          <button className="btn-ghost text-xs" onClick={() => setParams({})}>
-            {t("graph.overview")}
-          </button>
+            </div>
+          </>
         )}
-        <span className="ml-auto text-xs text-slate-400">
-          {centerNode ? `${t("graph.centered")}: ${label(centerNode)}` : t("graph.overviewNote")}
-        </span>
       </div>
       <Panel className="min-h-[560px] flex-1">
+        <div className="border-b border-slate-800 px-3 py-2 text-xs text-slate-300" data-testid="graph-summary">
+          {!center && t("graph.hintOverview")}
+          {eventCenter && t("graph.hintEvent")}
+          {topics && (
+            <>
+              <b>{t("graph.events", { count: found })}</b> · {t("graph.hintMap")}
+            </>
+          )}
+        </div>
         {q.error && <ErrorBox error={q.error} />}
-        {q.isLoading && <Loading />}
-        <div className="relative min-h-[520px] flex-1">
-          <div ref={ref} className="absolute inset-0" />
-          {q.data && q.data.nodes.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">{t("analysis.noData")}</div>
+        {!data && !q.error && <Loading />}
+        <div className="relative min-h-[480px] flex-1">
+          {network && network.nodes.length > 0 && (
+            <NetworkChart
+              key={center ?? "overview"}
+              drawn={network}
+              centerId={center}
+              label={label}
+              onNode={(id) => (id.startsWith("event:") ? nav(`/events/${id.slice(6)}`) : go(id))}
+            />
+          )}
+          {data && topics && topics.length > 0 && (
+            <MindMap
+              key={`${center}|${other}|${days}`}
+              g={data}
+              topics={topics}
+              title={[nameOf(center), nameOf(other)].filter(Boolean).join(" + ")}
+              other={other}
+              label={label}
+              onParty={(id) => go(center, id === other ? null : id)}
+            />
+          )}
+          {data && (data.nodes.length === 0 || topics?.length === 0) && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">{t("graph.nothing")}</div>
           )}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-500">
-          <span>{t("graph.howto")}</span>
           <span className="text-amber-400/80">{t("graph.edgeNote")}</span>
-          {q.data?.truncated && (
+          {data && !center && network && <span>{t("graph.shownLinks", { shown: network.edges.length, total: data.edges.length })}</span>}
+          {data?.truncated && (
             <span className="text-amber-300">
-              {q.data.center
-                ? t("graph.truncated", { total: q.data.events_total })
-                : t("graph.truncatedOverview", { nodes: q.data.nodes.length, total: q.data.events_total })}
+              {center
+                ? t("graph.truncated", { total: data.events_total, shown: data.nodes.filter((n) => n.type === "event").length })
+                : t("graph.truncatedOverview", { nodes: data.nodes.length, total: data.events_total })}
             </span>
           )}
         </div>
-        <ProvenanceNote p={q.data?.provenance} />
+        <ProvenanceNote p={data?.provenance} />
       </Panel>
     </div>
   );

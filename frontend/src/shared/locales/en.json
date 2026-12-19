@@ -439,14 +439,30 @@
   },
   "graph": {
     "title": "Knowledge Graph",
-    "pickCountry": "Center on country…",
-    "pickOrg": "Search organization…",
-    "overview": "Overview",
-    "centered": "Center",
-    "overviewNote": "Overview: most frequent countries and organizations",
-    "howto": "Click a node: country/organization → recenter, event → details. Drag / zoom.",
+    "pickFirst": "Type a country or organization…",
+    "and": "with",
+    "pickSecond": "anyone (pick a second party…)",
+    "clear": "Clear {{name}}",
+    "period": {
+      "label": "Period",
+      "all": "All dates",
+      "days_one": "Last {{count}} day",
+      "days_other": "Last {{count}} days"
+    },
+    "hintOverview": "Click a country or organization, or type its name above: its events open by topic.",
+    "hintMap": "Click a topic to open its events. Click an event to see who is in it. Click a party to keep only the events they share.",
+    "hintEvent": "Who is in this event, and linked events. Click a party to open its events, an event to open its page.",
+    "noTopic": "No topic",
+    "more_one": "{{count}} more event, show",
+    "more_other": "{{count}} more events, show",
+    "openEvent": "Event page",
+    "pairWith": "Events shared with {{name}}",
+    "nothing": "No events for this selection.",
     "edgeNote": "Link = appearing in the same event record or a role in it; not alliance or hostility.",
-    "truncated": "Showing the most recent of {{total}} events.",
+    "shownLinks": "Drawing the strongest {{shown}} of {{total}} links.",
+    "truncated": "Using the newest {{shown}} of {{total}} events.",
+    "events_one": "{{count}} event",
+    "events_other": "{{count}} events",
     "type": {
       "country": "Country",
       "organization": "Organization",
@@ -804,7 +820,7 @@
   },
   "mediaGeo": {
     "title": "Location suggestions from images",
-    "help": "A local vision model reads signs and recognisable places in the photo and suggests place NAMES; the names are looked up in the gazetteer. A location is added only when you approve a suggestion. Photos showing soldiers, military vehicles/ships/aircraft, air defence or a launch/firing are not geolocated.",
+    "help": "A local vision model reads signs and recognisable places in the photo and suggests place NAMES; the names are looked up in the gazetteer. A location is added only when you approve a suggestion.",
     "ask": "Suggest location",
     "none": "No suggestion requested yet.",
     "pending": "Vision model running… (may take a few minutes if other work is queued)",
@@ -846,7 +862,7 @@
       "file": "Image file",
       "note": "Note (where is it from?)",
       "submit": "Attach and suggest",
-      "help": "JPEG/PNG/WebP/GIF, up to 20 MB. EXIF is extracted automatically on upload. GPS is read automatically once the photo passes content screening and becomes a point candidate; approve it to put it on the map (district only if a military facility is visible). Photos showing troops/military vehicles/air defence/firing are not located; the original file is deleted when screening is over."
+      "help": "JPEG/PNG/WebP/GIF, up to 20 MB. EXIF is extracted automatically on upload. GPS is read automatically once the photo passes content screening and becomes a point candidate; approve it to put it on the map (district only if a military facility is visible). The original file is deleted when screening is over."
     },
     "shadow": {
       "open": "Shadow check",

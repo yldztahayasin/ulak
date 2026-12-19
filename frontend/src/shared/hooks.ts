@@ -377,13 +377,13 @@ export function usePassageSearch(text: string) {
   });
 }
 
-export function useGraph(center: string | null) {
+export function useGraph(center: string | null, limit: number) {
   const f = useCurrentFilters();
   return useQuery({
-    queryKey: ["graph", center, f],
+    queryKey: ["graph", center, limit, f],
     queryFn: () =>
       api<GraphData>("/graph", {
-        params: { ...toParams(f), center, limit: 30 },
+        params: { ...toParams(f), center, limit },
       }),
     placeholderData: keepPreviousData,
   });

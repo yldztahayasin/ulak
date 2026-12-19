@@ -27,7 +27,7 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 | Analiz, ülke profili, ikili ilişki ekranları; her istatistikte veri kökeni | ✅ | integration testli, ekran kontrolü |
 | Ulusal göstergeler (Dünya Bankası WDI, CC BY 4.0; özgün kaynak SIPRI/BM/IISS) | ✅ 125–215 ülke | canlı çekildi 2026-12-17 |
 | YZ asistanı (hibrit arama + atıflı, alıntı/sayı denetimli yanıt) | ✅ | canlı soru + injection denemesi, integration testli |
-| Bilgi grafiği (ülke / kuruluş / olay) | ✅ | integration testli, ekran kontrolü |
+| Bilgi grafiği (ülke / kuruluş / olay); adım adım açılan harita, iki taraf, dönem | ✅ | unit + integration + E2E, ekran kontrolü |
 | Raporlar (7 biçim), zamanlanmış raporlar, kayıtlı filtre aboneliği, uygulama içi bildirim | ✅ | integration testli, canlı rapor |
 | Güvenlik sertleştirme: okuma auth'u, giriş sınırı, gövde sınırı, başlıklar, üretim denetimi | ✅ | unit + integration testli; canlı: katalog auth'suz 401 |
 | Offline ağ koruması (audit hook, API + worker) | ✅ | kabul testi + canlı imajda: DNS/genel IP reddedildi, db/redis/Ollama erişilebilir |
