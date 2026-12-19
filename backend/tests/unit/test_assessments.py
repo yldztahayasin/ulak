@@ -1,6 +1,6 @@
 """What is accepted of the model's assessment of two countries."""
 
-from app.domain.assessments import capped_confidence, capped_likelihood, problem
+from app.domain.assessments import capped_confidence, capped_likelihood, problem, without_marks
 
 EVIDENCE = {"G1": "ABD 7 milyar dolarlık satış açıkladı. [2026-12-19]", "P1": "4 savunma anlaşması"}
 PAIR = ("IL", "US")
@@ -12,6 +12,17 @@ def test_statements_need_known_evidence_and_its_numbers():
     assert problem("Satış sürecek.", [], EVIDENCE, PAIR) == "no evidence"
     assert problem("Satış sürecek.", ["G1", "G7"], EVIDENCE, PAIR) == "unknown evidence"
     assert problem("ABD 24 uçak verecek.", ["G1"], EVIDENCE, PAIR) == "number not in the evidence"
+
+
+def test_reference_marks_in_a_sentence_are_not_figures():
+    said = "ABD 7 milyar dolarlık satışı sürdürecek [G1, P1]."
+    assert problem(said, ["G1"], EVIDENCE, PAIR) is None
+    assert without_marks(said, EVIDENCE) == "ABD 7 milyar dolarlık satışı sürdürecek."
+    assert (
+        without_marks("Sözleşme (G1) sürer, G7 ülkeleri (B61) izler.", EVIDENCE)
+        == "Sözleşme sürer, G7 ülkeleri (B61) izler."
+    )
+    assert problem("Satış sürecek [G9].", ["G1"], EVIDENCE, PAIR) == "number not in the evidence"
 
 
 def test_positions_launch_points_and_targets_are_refused():

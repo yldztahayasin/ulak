@@ -8,9 +8,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.ai.providers import ChatMessage, LLMProvider, LLMResponse
-from app.domain.assessments import HORIZON_MONTHS, capped_confidence, capped_likelihood, problem
+from app.domain.assessments import HORIZON_MONTHS, capped_confidence, capped_likelihood, problem, without_marks
 
-ASSESSMENT_VERSION = "assess-v1"
+ASSESSMENT_VERSION = "assess-v2"
 
 SYSTEM = f"""You are a careful strategic analyst. From numbered evidence you assess how two states may act towards each
 other in the next {HORIZON_MONTHS} months. You write in Turkish for a reader who wants to know what may happen and why.
@@ -36,6 +36,7 @@ Write
 
 Rules
 - refs: the evidence numbers a statement rests on. Every statement needs at least one; cite only what supports it.
+  Write the numbers in refs only, never inside a sentence.
 - Never use a number, date or amount that is not in the evidence you cite. No percentages for likelihood.
 - A past tie is background. It does not by itself make future cooperation likely.
 - Only the political, diplomatic, economic and defence-industrial conduct of states. Never positions or movements of
@@ -83,14 +84,16 @@ def _schema(codes: list[str]) -> dict:
     return schema
 
 
-def ask(provider: LLMProvider, pair: list[dict], evidence: list[dict], today: str):
+def ask(provider: LLMProvider, pair: list[dict], evidence: list[dict], today: str, refused: str | None = None):
     """(response, parsed answer or None, error)"""
     names = " and ".join(f"{c['name']} ({c['iso2']})" for c in pair)
     lines = "\n".join(f"{e['n']}: {e['text']}" for e in evidence)
+    # at temperature 0 the same question gets the same answer: a second attempt says what was wrong
+    again = f"\nYour previous answer was refused: {refused}. Correct this." if refused else ""
     resp: LLMResponse = provider.chat(
         [
             ChatMessage("system", SYSTEM),
-            ChatMessage("user", f"Today: {today}\nStates: {names}\nEVIDENCE:\n{lines}"),
+            ChatMessage("user", f"Today: {today}\nStates: {names}\nEVIDENCE:\n{lines}{again}"),
         ],
         _schema([c["iso2"] for c in pair]),
     )
@@ -101,9 +104,14 @@ def ask(provider: LLMProvider, pair: list[dict], evidence: list[dict], today: st
 
 
 def check(out: AssessmentOut, pair: tuple[str, str], evidence: list[dict], sources: int, waiting: int):
-    """(content to show or None, dropped statements). Nothing is rewritten: an unsupported statement is left out, and
+    """(content to show or None, dropped statements). Only reference marks are removed from sentences, nothing is
+    rewritten: an unsupported statement is left out, and
     without a summary or any expectation there is no assessment."""
     known = {e["n"]: e["text"] for e in evidence}
+
+    def clean(text: str) -> str:
+        return without_marks(text, known)
+
     dropped: list[dict] = []
 
     def keep(s: Statement, kind: str) -> dict | None:
@@ -115,7 +123,9 @@ def check(out: AssessmentOut, pair: tuple[str, str], evidence: list[dict], sourc
         if why:
             dropped.append({"kind": kind, "text": s.text, "refs": refs, "reason": why})
             return None
-        got = {**s.model_dump(), "refs": refs}
+        got = {**s.model_dump(), "refs": refs, "text": clean(s.text)}
+        if isinstance(s, Expectation):
+            got |= {"reason": clean(s.reason), "signs": [clean(x) for x in s.signs]}
         return {**got, "country": s.country.upper()} if isinstance(s, Aim) else got
 
     summary, counter = keep(out.summary, "summary"), keep(out.counter, "counter")
@@ -133,8 +143,8 @@ def check(out: AssessmentOut, pair: tuple[str, str], evidence: list[dict], sourc
         "aims": aims,
         "outlook": sorted(outlook, key=lambda e: order.index(e["likelihood"])),
         "counter": counter,
-        "gaps": [g for g in out.gaps if problem(g, list(known), known, pair) is None],
+        "gaps": [clean(g) for g in out.gaps if problem(g, list(known), known, pair) is None],
         "confidence": capped_confidence(out.confidence, sources, waiting),
-        "confidence_reason": out.confidence_reason,
+        "confidence_reason": clean(out.confidence_reason),
         "horizon_months": HORIZON_MONTHS,
     }, dropped

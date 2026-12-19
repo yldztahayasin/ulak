@@ -147,10 +147,10 @@ def make(
     db.commit()  # no transaction stays open during the model call
     if error is None:
         model, provider = chosen
-        content, dropped, resp = None, [], None
+        content, dropped, resp, refused = None, [], None, None
         for attempt in (1, 2):
             try:
-                resp, parsed, bad = ai.ask(provider, pair, items, datetime.now(UTC).date().isoformat())
+                resp, parsed, bad = ai.ask(provider, pair, items, datetime.now(UTC).date().isoformat(), refused)
             except ProviderUnavailableError:
                 error = "model_unreachable"
                 break
@@ -178,6 +178,7 @@ def make(
             db.commit()
             if content:
                 break
+            refused = bad or "; ".join(sorted({d["reason"] for d in dropped})) or "no expectation"
         if content:
             row = db.get(CountryAssessment, row_id)
             row.content, row.model_version, row.confidence = content, resp.model, content["confidence"]

@@ -2,7 +2,7 @@
 
 ## [Unreleased] — 2026-12-17
 ### Added (YZ değerlendirmesi) — 2026-12-19
-- `country_assessments` (migration `0027`, istem `assess-v1`): ülke çifti için YZ'nin 3 aylık davranış beklentisi, gerekçe, izlenecek işaretler, karşı senaryo ve bilinmeyenler; her ifade numaralı kanıta bağlı. Her çalıştırma yeni satırdır, eskiler saklanır.
+- `country_assessments` (migration `0027`, istem `assess-v2`): ülke çifti için YZ'nin 3 aylık davranış beklentisi, gerekçe, izlenecek işaretler, karşı senaryo ve bilinmeyenler; her ifade numaralı kanıta bağlı. Her çalıştırma yeni satırdır, eskiler saklanır.
 - `GET|POST /relations/{a}/{b}/assessment`, `POST /assessments/{id}/review` (analist onayı/reddi); örüntü listesinde ilk beklenti. Görev `stratos.ai.refresh_assessments` (saatlik; en az 2 kaynaklı ve değişen çiftler, çift başına günde en çok bir kez).
 
 ### Added (geçmiş kayıtlar ve örüntüler) — 2026-12-19
