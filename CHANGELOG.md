@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Added (yedek, git) / Fixed (tarih filtresi) — 2026-12-19
+- `backup` servisi: günlük, doğrulanan `pg_dump`; ayrı diske; son 14 yedek (OPERATIONS.md §11). Proje git deposu oldu.
+- Tarih filtresi: olay tarihi bilinmeyen olaylar (501'in 459'u) yayın tarihine göre süzülür; önceden filtre seçilince görünmüyorlardı. Zaman çizelgesi ve güvenlik sayfasıyla aynı kural.
+
 ### Changed (ilgi filtresi `rel-v2`) — 2026-12-19
 - Ege, Kıbrıs, Mavi Vatan, Batı Trakya, Türkiye savunma ve Suriye haberlerinden 300 yeni etiketle yeniden eğitildi. Konu testinde (eğitime girmeyen 104 haber; tartışmalı 16 haber hariç) yakalama 0,91 → 0,99, isabet 0,96 → 0,97; genel testte (185 haber) yakalama 0,975 → 1,00, isabet 0,93 aynı. Aynı olayın farklı haberleri iki tarafta da olabildiği için konu testi biraz iyimserdir.
 

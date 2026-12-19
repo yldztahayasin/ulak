@@ -18,7 +18,8 @@ once() {
   # shellcheck disable=SC2064
   trap "rm -f '$tmp'" RETURN
   pg_dump --format=custom --compress=6 --file="$tmp" || return 1
-  pg_restore --list "$tmp" | grep -q 'TABLE DATA public events ' || { echo "backup is incomplete"; return 1; }
+  # grep without -q: closing the pipe early would make pg_restore (and with pipefail the check) fail
+  pg_restore --list "$tmp" | grep 'TABLE DATA public events ' >/dev/null || { echo "backup is incomplete"; return 1; }
   if [ -d /repo.git ]; then
     tar -C / -czf "$DIR/.partial-git.tar.gz" repo.git && mv "$DIR/.partial-git.tar.gz" "$DIR/haberci-git.tar.gz"
   fi

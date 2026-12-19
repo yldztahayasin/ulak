@@ -182,3 +182,16 @@ Güvenlik kararları:
 - `osv5m` yalnız `geoml` iç ağında (`internal: true`: dışarı rota yok), host portu yok, salt okunur dosya sistemi, root olmayan kullanıcı, `HF_HUB_OFFLINE=1`.
 - Reddedilen (kuvvet/atış) fotoğraflar servise hiç gönderilmez.
 - `OSV5M_URL` boşsa ya da servis kapalıysa analiz ipucusuz tamamlanır.
+
+## 11. Yedek ve sürüm geçmişi
+- `backup` servisi: son yedek 24 saatten eskiyse (açılışta da) `pg_dump` alır, içeriğini denetler, `.env` içindeki `BACKUP_DIR`'e yazar. Klasör veritabanından **farklı fiziksel diskte** olmalı (canlı: `C:/HaberciYedek`; DB D: diskinde). Son 14 yedek tutulur (`BACKUP_KEEP`); eskiler yalnız yeni yedek doğrulandıktan sonra silinir.
+- Git geçmişi de aynı klasöre kopyalanır: `haberci-git.tar.gz`.
+- Yedekte **olmayanlar**: `.env` (şifreler, ayrı ve güvenli saklanmalı), `geodata/`, `basemap/`, `geomodels/` (yeniden indirilebilir), `mediadata` hacmi (yerel videolar; 2026-12-19'da boş).
+- Durum: `docker compose ps backup` (en yeni yedek 26 saatten eskiyse `unhealthy`). Elle yedek: `docker compose exec backup bash /backup.sh once`.
+- Geri yükleme (önce boş bir veritabanında deneyin; `--clean` mevcut tabloların yerine yazar):
+```powershell
+docker compose stop api worker worker-ai beat
+docker compose exec backup sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_restore -h db -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists --no-owner -j 4 /backups/haberci-<zaman>.dump'
+docker compose up -d
+```
+- Git: yerel depo `main`; `.env*`, `datapacks/`, `geodata/`, `basemap/`, `geomodels/` dışarıda. Uzak depo özel kalmalı: `evals/relevance/labels.jsonl` yayıncı metni, `docker-compose.yml` kampüs iç adresi içerir.
