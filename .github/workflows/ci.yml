@@ -128,6 +128,8 @@ jobs:
           sed -i "s|^STRATOS_MODE=.*|STRATOS_MODE=offline|" .env
 
       - name: Start stack
+        env:
+          COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
         run: |
           docker compose up -d --build db redis api frontend
 
