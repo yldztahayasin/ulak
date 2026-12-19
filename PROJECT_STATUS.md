@@ -65,6 +65,7 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 Çalışmış bir uzak CI (workflow hazır); YouTube API connector'ı ve video transkripsiyonu; İngilizce kullanıcı kılavuzu; taranmış PDF için OCR; e-posta ile parola sıfırlama (yalnız yönetici sıfırlar). Eşleştirme muhafazakâr: farklı dillerdeki aynı olay çiftleri çoğunlukla otomatik birleşmez, inceleme adayı olur. Demo veri üretilmedi.
 
 ## Bilinen kısıtlar / kararlar
+- YZ değerlendirmesi (ülke çifti, `assess-v1`): beklentilerin isabeti ölçülmedi; gerekçenin mantığı ve dayandığı kaydın doğruluğu denetlenmez; iddiaya dayalı gelişmeyi bazen olgu gibi yazar.
 - Ülke geometrisi/merkezi/bölge eşlemesi yok (sadece adlar); Phase 6'da Natural Earth (public domain).
 - Pasif/anahtar bekleyen kaynakların nedenleri: SOURCE_INTEGRATION.md.
 - Rapor/bildirim sınırları: yalnız uygulama içi bildirim (e-posta/webhook yok); rapor silme arayüzü yok; rapor listesi en yüksek puanlı 200 olayla sınırlı.
