@@ -1,0 +1,51 @@
+from fastapi import APIRouter
+
+from app.api.v1 import (
+    ai,
+    analysis,
+    assistant,
+    auth,
+    categories,
+    countries,
+    documents,
+    events,
+    graph,
+    health,
+    map,
+    media,
+    media_geo,
+    notifications,
+    queue,
+    reports,
+    safety,
+    settings,
+    sources,
+    users,
+    verification,
+)
+
+api_router = APIRouter(prefix="/api/v1")
+for module in (
+    health,
+    auth,
+    categories,
+    countries,
+    sources,
+    documents,
+    events,
+    verification,
+    map,
+    media,
+    media_geo,
+    analysis,
+    graph,
+    assistant,
+    reports,
+    notifications,
+    ai,
+    queue,
+    safety,
+    settings,
+    users,
+):
+    api_router.include_router(module.router)

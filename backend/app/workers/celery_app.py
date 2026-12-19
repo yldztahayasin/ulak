@@ -1,0 +1,71 @@
+import time
+
+from celery import Celery
+from celery.signals import task_postrun, task_prerun
+
+from app.core.config import get_settings
+from app.core.netguard import install_offline_guard
+
+settings = get_settings()
+if settings.is_offline:
+    install_offline_guard(settings)  # inherited by forked worker processes
+
+celery_app = Celery("stratos", broker=settings.redis_url, backend=settings.redis_url, include=["app.workers.tasks"])
+celery_app.conf.update(
+    task_default_queue="default",
+    task_routes={
+        "stratos.ingest.*": {"queue": "ingest"},
+        "stratos.ai.*": {"queue": "ai"},
+        "stratos.assistant.*": {"queue": "assistant"},
+    },
+    task_acks_late=True,
+    worker_prefetch_multiplier=1,
+    task_time_limit=600,
+    task_soft_time_limit=540,
+    timezone="UTC",
+    enable_utc=True,
+    beat_schedule={
+        "worker-heartbeat": {"task": "stratos.system.heartbeat", "schedule": 60.0},
+        # Per-source intervals live in the DB (sources.fetch_interval_minutes); this only checks who is due.
+        "ingest-dispatch-due": {"task": "stratos.ingest.dispatch_due", "schedule": 60.0},
+        # Feeds the single-concurrency AI worker; queue markers prevent double-enqueueing.
+        "ai-dispatch-pending": {"task": "stratos.ai.dispatch_pending", "schedule": 120.0},
+        # Local gazetteer only (no network): locations created before the gazetteer was loaded.
+        "geo-geocode-pending": {"task": "stratos.geo.geocode_pending", "schedule": 600.0},
+        # Phase 5: events not yet matched (backfill / safety net); new events are matched inline by the pipeline.
+        "ai-match-backfill": {"task": "stratos.ai.match_backfill", "schedule": 600.0},
+        # Phase 7: World Bank WDI indicators. Daily, so a robots.txt outage (= disallow) heals fast.
+        # Phase 8: chunk/embed event source documents for the assistant.
+        "ai-index-chunks": {"task": "stratos.ai.index_chunks", "schedule": 300.0},
+        # Phase 9: scheduled reports and saved-filter subscriptions (in-app notifications only).
+        "reports-run-schedules": {"task": "stratos.reports.run_schedules", "schedule": 300.0},
+        "reports-check-subscriptions": {"task": "stratos.reports.check_subscriptions", "schedule": 300.0},
+        "safety-check-watch-zones": {"task": "stratos.safety.check_watch_zones", "schedule": 300.0},
+        "ingest-country-indicators": {"task": "stratos.ingest.country_indicators", "schedule": 86400.0},
+        # Lead images named by the feeds (robots.txt + rate limit of the image host; skipped offline).
+        "ingest-images": {"task": "stratos.ingest.fetch_images", "schedule": 300.0},
+        # DVIDS API terms: unpublished assets leave our cache (each stored video re-asked at most weekly).
+        "ingest-recheck-dvids": {"task": "stratos.ingest.recheck_dvids", "schedule": 3600.0},
+        # Local copies of public-domain DVIDS videos (event-linked only; disk budget MEDIA_VIDEO_MAX_TOTAL_GB).
+        "ingest-local-videos": {"task": "stratos.ingest.fetch_local_videos", "schedule": 600.0},
+    },
+)
+
+
+# --- AI worker time accounting (admin capacity panel, app/services/capacity.py) -------------------------------
+_started: dict[str, float] = {}
+
+
+@task_prerun.connect
+def _task_start(task_id=None, task=None, **_):
+    if task is not None and task.name.startswith(("stratos.ai.", "stratos.assistant.")):
+        _started[task_id] = time.monotonic()
+
+
+@task_postrun.connect
+def _task_end(task_id=None, task=None, **_):
+    t0 = _started.pop(task_id, None)
+    if t0 is not None and task is not None:
+        from app.services import capacity
+
+        capacity.record(task.name, time.monotonic() - t0)

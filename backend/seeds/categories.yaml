@@ -1,0 +1,68 @@
+# Event taxonomy. Seeds are idempotent: existing slugs are NOT overwritten (admin edits win).
+- slug: defense_agreements
+  name_tr: Savunma anlaşmaları
+  name_en: Defense agreements
+  color: "#3B82F6"
+  icon: handshake
+  subcategories:
+    - {slug: bilateral, name_tr: İkili anlaşmalar, name_en: Bilateral agreements}
+    - {slug: multilateral, name_tr: Çok taraflı anlaşmalar, name_en: Multilateral agreements}
+    - {slug: defense_cooperation, name_tr: Savunma iş birliği, name_en: Defense cooperation}
+    - {slug: training_cooperation, name_tr: Eğitim iş birliği, name_en: Training cooperation}
+    - {slug: technology_transfer, name_tr: Teknoloji transferi, name_en: Technology transfer}
+    - {slug: mou, name_tr: Mutabakat muhtıraları, name_en: Memoranda of understanding}
+- slug: military_exercises
+  name_tr: Askerî tatbikatlar
+  name_en: Military exercises
+  color: "#F59E0B"
+  icon: flag
+  subcategories:
+    - {slug: announced, name_tr: Kamuya açıklanan tatbikatlar, name_en: Publicly announced exercises}
+    - {slug: completed, name_tr: Tamamlanan tatbikatlar, name_en: Completed exercises}
+    - {slug: international, name_tr: Uluslararası tatbikatlar, name_en: International exercises}
+    - {slug: joint_training, name_tr: Ortak eğitim faaliyetleri, name_en: Joint training activities}
+    - {slug: official_reports, name_tr: Resmî sonuç raporları, name_en: Official after-action reports}
+- slug: defense_industry
+  name_tr: Savunma sanayii
+  name_en: Defense industry
+  color: "#10B981"
+  icon: factory
+  subcategories:
+    - {slug: export, name_tr: İhracat anlaşmaları, name_en: Export agreements}
+    - {slug: procurement, name_tr: Tedarik anlaşmaları, name_en: Procurement agreements}
+    - {slug: co_production, name_tr: Ortak üretim, name_en: Co-production}
+    - {slug: modernization, name_tr: Modernizasyon projeleri, name_en: Modernization projects}
+    - {slug: rnd, name_tr: Araştırma ve geliştirme, name_en: Research and development}
+    - {slug: tech_developments, name_tr: Teknolojik gelişmeler, name_en: Technological developments}
+- slug: conflicts
+  name_tr: Savaş ve çatışmalar
+  name_en: Wars and conflicts
+  color: "#EF4444"
+  icon: swords
+  subcategories:
+    - {slug: historical_regional, name_tr: Tarihsel ve bölgesel gelişmeler, name_en: Historical and regional developments}
+    - {slug: ceasefire, name_tr: Ateşkes açıklamaları, name_en: Ceasefire announcements}
+    - {slug: peace_talks, name_tr: Barış görüşmeleri, name_en: Peace talks}
+    - {slug: humanitarian_impact, name_tr: İnsani etkiler, name_en: Humanitarian impact}
+    - {slug: international_statements, name_tr: Uluslararası açıklamalar, name_en: International statements}
+    - {slug: regional_statistics, name_tr: Bölgesel istatistikler, name_en: Regional statistics}
+- slug: diplomacy
+  name_tr: Diplomatik gelişmeler
+  name_en: Diplomatic developments
+  color: "#8B5CF6"
+  icon: landmark
+  subcategories:
+    - {slug: summits, name_tr: Uluslararası zirveler, name_en: International summits}
+    - {slug: interstate_talks, name_tr: Devletler arası görüşmeler, name_en: Interstate talks}
+    - {slug: official_visits, name_tr: Resmî ziyaretler, name_en: Official visits}
+    - {slug: statements, name_tr: Diplomatik açıklamalar, name_en: Diplomatic statements}
+- {slug: alliances, name_tr: Askerî ittifaklar, name_en: Military alliances, color: "#06B6D4", icon: shield}
+- {slug: cyber_security, name_tr: Siber güvenlik gelişmeleri, name_en: Cyber security developments, color: "#22D3EE", icon: shield-alert}
+- {slug: space, name_tr: Uzay teknolojileri, name_en: Space technologies, color: "#A78BFA", icon: rocket}
+- {slug: defense_economics, name_tr: Savunma ekonomisi, name_en: Defense economics, color: "#84CC16", icon: banknote}
+- {slug: sanctions, name_tr: Yaptırımlar ve ambargolar, name_en: Sanctions and embargoes, color: "#F97316", icon: ban}
+- {slug: strategic_infrastructure, name_tr: Stratejik altyapı projeleri, name_en: Strategic infrastructure projects, color: "#14B8A6", icon: construction}
+- {slug: humanitarian_crises, name_tr: İnsani krizler, name_en: Humanitarian crises, color: "#F43F5E", icon: heart-handshake}
+- {slug: energy_security, name_tr: Enerji güvenliği, name_en: Energy security, color: "#EAB308", icon: zap}
+- {slug: security_policy, name_tr: Uluslararası güvenlik politikaları, name_en: International security policies, color: "#64748B", icon: scale}
+- {slug: science_technology, name_tr: Bilimsel ve teknolojik gelişmeler, name_en: Scientific and technological developments, color: "#0EA5E9", icon: flask-conical}

@@ -1,0 +1,6 @@
+node_modules
+dist
+*.local
+e2e-report
+e2e-results
+.e2e-fixtures.json

@@ -1,0 +1,6 @@
+node_modules
+dist
+e2e
+e2e-report
+e2e-results
+playwright.config.ts

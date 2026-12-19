@@ -1,0 +1,27 @@
+[project]
+name = "stratos-backend"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: requires PostgreSQL/PostGIS test database"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# false positives: token_type literal, dev default secret guarded by assert_safe_for_production()
+"app/api/v1/auth.py" = ["S105"]
+"app/core/security.py" = ["S105"]
+"app/core/config.py" = ["S105"]
+# report templates: long bilingual label strings / f-string rows
+"app/reports/render.py" = ["E501"]
+
