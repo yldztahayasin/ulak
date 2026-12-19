@@ -1,5 +1,5 @@
 # Changelog
-
+- Görsel konum önerilerinde içerik elemesi kaldırıldı: askerî birlik/teçhizat/atış/tesis görünen fotoğraflar artık reddedilmiyor; adaylar üretiliyor ve GPS noktası tam koordinat adayı olarak saklanıyor. `screen()` her zaman kabul eder, `facility_cap` kullanılmıyor. Prompt `media-geo-v5`.
 ## [Unreleased] — 2026-12-17
 ### Changed (bilgi grafiği yeniden tasarlandı) — 2026-12-19
 - Ülke/kuruluş seçilince adım adım açılan harita: taraf → konular (kategori) → olaylar → olayda geçenler. Aynı anda tek konu ve tek olay açık; olaylar 10'ar gelir.
