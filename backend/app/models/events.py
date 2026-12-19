@@ -44,6 +44,8 @@ class Event(UUIDPk, Timestamps, Base):
     title: Mapped[str] = mapped_column(Text)  # original-language title of the canonical report
     title_tr: Mapped[str | None] = mapped_column(Text)
     title_en: Mapped[str | None] = mapped_column(Text)
+    title_tr_version: Mapped[str | None] = mapped_column(String(120))  # how title_tr was made (services/titles.py)
+    title_tr_previous: Mapped[str | None] = mapped_column(Text)  # what `cli titles` replaced (undo)
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), index=True)
     subcategory_id: Mapped[int | None] = mapped_column(ForeignKey("subcategories.id", ondelete="SET NULL"))
     status: Mapped[EventStatus] = mapped_column(

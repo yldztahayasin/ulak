@@ -200,6 +200,8 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 - [x] İlgi filtresi `rel-v2`: Mavi Vatan / Ege / Kıbrıs konuları (2026-12-19)
 - [ ] İlgi filtresi: yanlış elenen/geçenleri `evals/relevance/labels.jsonl`e ekleyip yeniden eğit; yeni dil eklenince ölç
 - [x] Filtreden önce oluşmuş ilgisiz olaylar gizlendi (puan < 0,2; geri alınabilir) (2026-12-19)
+- [x] Türkçe başlıklar ayrı çeviri adımında; mevcut başlıklar yenilendi (2026-12-19)
+- [ ] Türkçe özetlerin kalitesini ölç (hâlâ analizle birlikte yazılıyor)
 - [ ] Arapça kaynak eklenirse: ülke adları + konu terimleri (bitişik öneklerle)
 - [ ] Ülke önceliği: "en çok etkileşilen" listesini veri birikince gözden geçir
 - [ ] Kuyruk hâlâ çok yavaş eriyor: karışık kuyrukta ~200, yalnız öncelikli (uzun çıktılı) haberlerde ~100 haber/saat işleniyor, YZ gerektiren ~170–190/saat geliyor, 3.871 bekliyor. GPU dolu. Seçenek: başlığında stratejik terim geçenlere öncelik / daha güçlü GPU / barındırılan API

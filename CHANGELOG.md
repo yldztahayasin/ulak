@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Changed (Türkçe başlıklar) — 2026-12-19
+- Türkçe başlık ayrı bir adımda çevrilir (`app/ai/titles.py`, `title-v2`; özel ad yazım listesi, yarım İngilizce/eksik ad/uydurma sayı denetimi). Türkçe haberde özgün başlık kullanılır. Ölçüm: analizle birlikte yazılan 83 başlığın 34'ü anlamı bozuyordu; ayrı adım 44'te 2, kurallar düzeltilince 39'da 0 (tek değerlendirici).
+- Yalnız varsayılan sohbet modeli çevirir; ulaşılamazsa analizin başlığı kalır, `ai-translate-titles` görevi (10 dk) sonra yeniler. Her çeviri modelin günlük sınırından bir çağrı kullanır.
+- Migration `0022`: `events.title_tr_version`, `title_tr_previous` (eski başlık saklanır). `python -m app.cli titles [--dry-run|--undo|--limit N]`. Elle düzenlenen başlık değiştirilmez.
+
 ### Added (yedek, git) / Fixed (tarih filtresi) — 2026-12-19
 - `backup` servisi: günlük, doğrulanan `pg_dump`; ayrı diske; son 14 yedek (OPERATIONS.md §11). Proje git deposu oldu.
 - Tarih filtresi: olay tarihi bilinmeyen olaylar (501'in 459'u) yayın tarihine göre süzülür; önceden filtre seçilince görünmüyorlardı. Zaman çizelgesi ve güvenlik sayfasıyla aynı kural.

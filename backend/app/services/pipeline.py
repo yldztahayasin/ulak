@@ -61,7 +61,7 @@ from app.models import (
     SystemSetting,
     Translation,
 )
-from app.services import geocoding, priority, verification, visibility
+from app.services import geocoding, priority, titles, verification, visibility
 
 log = logging.getLogger(__name__)
 MIN_TEXT_CHARS = 60
@@ -410,10 +410,23 @@ def process_document(
         db.commit()
         return PipelineOutcome(str(raw.id), ProcessingStatus.PROCESSED, reason="no grounded facts")
 
+    new_title = titles.NewTitle()
+    if linked is None or len(linked.sources) == 1:
+        default = titles.default_model(providers)
+        # not answering for the extraction a moment ago: do not wait for it again, the periodic task will translate
+        reached = default is not None and run.model_version.endswith(default[0].model)
+        try:
+            new_title = titles.make_title(default[1] if reached else None, raw.title or "", clean, lang)
+        except Exception as exc:  # a title must not lose the extraction
+            log.warning("title translation failed for document %s: %s", raw.id, exc)
+    if new_title.text:
+        texts["title_tr"] = new_title.text
+
     primary = bool(source and source.is_primary_source)
     fields = dict(
         title=raw.title or texts["title_en"] or "",
         title_tr=texts["title_tr"],
+        title_tr_version=new_title.version,
         title_en=texts["title_en"],
         category_id=g.category_id,
         subcategory_id=g.subcategory_id,
@@ -598,7 +611,7 @@ def process_document(
                     text=text,
                     protected_entities=protected or None,
                     entity_check_passed=ok,
-                    model_version=run.model_version,
+                    model_version=(new_title.version if target == "tr" and new_title.text else run.model_version),
                 )
             )
 
@@ -618,6 +631,8 @@ def process_document(
         log.warning("embedding failed for event %s: %s", ev.id, exc)
 
     _log_attempts(db, run, rows, pd.id, event_id=ev.id, unsupported=g.unsupported)
+    if new_title.attempts:
+        titles.log_attempts(db, new_title, default[0], pd.id, ev.id)
     # Phase 5: attach to an existing event when the evidence is strong, then assess independence/contradictions
     if linked is None:
         survivor, decisions = verification.match_event(db, ev)

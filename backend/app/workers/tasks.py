@@ -173,6 +173,14 @@ def dispatch_due() -> int:
     return queued
 
 
+@celery_app.task(name="stratos.ai.translate_titles")
+def translate_titles(batch_size: int = 20) -> dict:
+    from app.services import pipeline, titles
+
+    with get_sessionmaker()() as db:
+        return titles.refresh(db, pipeline.chat_providers, batch_size)
+
+
 @celery_app.task(name="stratos.ai.match_backfill")
 def match_backfill(batch_size: int = 50) -> dict:
     """Match/assess events that have not been through Phase 5 matching yet (e.g. created before it existed).

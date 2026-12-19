@@ -266,6 +266,8 @@ def merge_events(db: Session, src: Event, dst: Event, *, actor: str, details: di
         dst.published_at = src.published_at
     if dst.event_date is None and src.event_date is not None:
         dst.event_date, dst.event_date_precision = src.event_date, src.event_date_precision
+    if dst.title_tr is None and src.title_tr is not None:
+        dst.title_tr_version = src.title_tr_version
     for f in ("title_tr", "title_en", "summary_tr", "summary_en", "category_id", "subcategory_id"):
         if getattr(dst, f) is None and getattr(src, f) is not None:
             setattr(dst, f, getattr(src, f))

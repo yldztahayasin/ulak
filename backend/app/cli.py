@@ -62,6 +62,11 @@ def main(argv: list[str] | None = None) -> int:
     hd.add_argument("--below", type=float, default=0.2)
     hd.add_argument("--dry-run", action="store_true")
     hd.add_argument("--undo", action="store_true", help="show the automatically hidden events again")
+    tt = sub.add_parser("titles", help="translate Turkish event titles that were not made by the title step yet")
+    tt.add_argument("--limit", type=int, default=1000)
+    tt.add_argument("--workers", type=int, default=2, help="parallel model calls")
+    tt.add_argument("--dry-run", action="store_true", help="only count")
+    tt.add_argument("--undo", action="store_true", help="put the replaced titles back")
     ov = sub.add_parser("osv5m", help="OSV-5M country hint model files (OPERATIONS.md §10)")
     ovs = ov.add_subparsers(dest="action", required=True)
     of = ovs.add_parser("fetch")
@@ -71,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "hide-irrelevant":
         return _hide_irrelevant(args)
+    if args.cmd == "titles":
+        return _titles(args)
     if args.cmd == "osv5m":
         return _osv5m(args)
 
@@ -120,6 +127,21 @@ def _hide_irrelevant(args) -> int:
             for ev in events:
                 print(ev.id, ev.title)
         print(json.dumps({"dry_run" if args.dry_run else "hidden": len(events)}))
+    return 0
+
+
+def _titles(args) -> int:
+    from app.db.session import get_sessionmaker
+    from app.services import pipeline, titles
+
+    with get_sessionmaker()() as db:
+        if args.undo:
+            print(json.dumps({"restored": titles.undo(db)}))
+        elif args.dry_run:
+            print(json.dumps({"waiting": titles.waiting(db)}))
+        else:
+            print(json.dumps(titles.refresh(db, pipeline.chat_providers, args.limit, args.workers)))
+            print(json.dumps({"waiting": titles.waiting(db)}))
     return 0
 
 

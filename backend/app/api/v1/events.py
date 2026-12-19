@@ -35,7 +35,7 @@ from app.models import (
 )
 from app.schemas.common import Page
 from app.schemas.events import EventDetail, EventListItem, EventReviewUpdate
-from app.services import audit, geocoding, geodata, visibility
+from app.services import audit, geocoding, geodata, titles, visibility
 
 router = APIRouter(prefix="/events", tags=["events"], dependencies=[Depends(require_permission("events:read"))])
 Reviewer = Annotated[User, Depends(require_permission("events:review"))]
@@ -202,6 +202,8 @@ def review_event(event_id: uuid.UUID, body: EventReviewUpdate, db: DbSession, us
     if ev is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     diff = audit.apply_update(ev, body, exclude={"note", "hidden"})
+    if "title_tr" in diff:
+        ev.title_tr_version = titles.PERSON  # never replaced by the translation step
     if body.hidden is not None and body.hidden != (ev.hidden_at is not None):
         diff["hidden"] = {"old": not body.hidden, "new": body.hidden}
         if body.hidden:
