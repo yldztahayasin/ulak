@@ -88,7 +88,7 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 - Her konuma rol: `event_site` / `mentioned` / `reported_origin` / `force_position`. Model emin değilse `force_position` seçmeli (prompt).
 - `force_position` hiç kaydedilmez (ne konum ne konum iddiası). `reported_origin` en fazla il, koordinatsız. Rolü olmayan eski konumlar çatışma olaylarında en fazla il.
 - Koordinat yalnız gazeteciden (`app/domain/geocode.py` kuralları, `app/services/geocoding.py`): tam ad eşleşmesi (normalize, Türkçe harf katlama), ülke ipucu, ", Eyalet" niteleyicisi (eşleşmezse belirsiz), "kuzey/southern" → alan (nokta yok), "mahallesi/köyü/base/airport" → şehir altı (çözülmez), genel terimler ("Gulf", "border") yer değildir. Aynı adlı birden çok yer: nüfus 10 kat baskın değilse belirsiz kalır.
-- Askerî tesis adı ("Fort Irwin", "Camp …", "… Üssü", "Air Force Base") hiçbir zaman nokta almaz: en fazla ilçe ya da şehir altı. "Fort Worth" gibi şehirler de güvenli tarafta ilçede kalır.
+.
 - Bilinen sınırlar: LLM ile aday seçimi yok (yalnız kural); CGAZ il adları yerel dilde ("Sardegna"); CGAZ Rusya ADM2 Moskova hatası.
 
 ## Kurum modeli karşılaştırması (`extract-v6`, 2026-12-19)
@@ -99,7 +99,7 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 ## Görsellerden konum önerisi (`media-geo-v3`, 2026-12-18)
 - Model: yerel `qwen2.5vl:7b` (Ollama, Apache-2.0). Görsel 1024 px JPEG'e küçültülür; dış API'ye görsel gönderilmez (sağlayıcı katmanında zorunlu).
 - Çıktı (Pydantic, `extra=forbid`): içerik bayrakları (askerî unsur/ekipman, atış/fırlatma, askerî tesis, tanınabilir kişi), görünen yazılar, sahne, ≤5 yer adı adayı + dayanak (`visible_text` / `landmark` / `article_context`) + kanıt. Koordinat, mesafe, yön alanı yoktur.
-- Eleme: askerî unsur/ekipman ya da atış/fırlatma → `refused`, yazı/sahne/aday saklanmaz. Askerî tesis → adaylar en fazla ilçe, koordinatsız. Kararsız kalırsa model bayrağı `true` vermeli (istem).
+
 - `visible_text` dayanağı yalnız kanıt transkripsiyonda geçiyorsa kalır; değilse `unverified`.
 - Aday adlar normal gazeteci kurallarıyla çözülür (`decide`, rol event_site). Konum yalnız analist onayıyla oluşur; koordinat gazeteciden gelir. Yakın tarihli çatışma olaylarında normal gizleme geçerli.
 - Yüz tanıma yoktur; `identifiable_people` yalnız bilgi amaçlı bayraktır.
@@ -110,7 +110,7 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 - v2 notu: Ollama `format` şeması yalnız zorunlu alanları üretir; görsel şemasında varsayılanlı alan bırakma. Alan sırası = modelin düşünme sırası (önce yazı, sonra sahne, sonra bayraklar ve adaylar).
 
 ### EXIF ve kamera GPS (2026-12-18)
-EXIF yüklemede/indirmede otomatik özetlenir (zaman, kamera, lens, odak, diyafram, pozlama, ISO, flaş, boyut, yön, yazılım, GPS var/yok). GPS yalnız içerik elemesi geçtikten sonra okunur: askerî olmayan fotoğrafta nokta adayı (onayla `point`), askerî tesiste ilçe, reddedilen fotoğrafta hiç okunmaz. Analist yüklemesinin orijinali eleme bitince silinir.
+
 
 ## Ülke çifti değerlendirmesi (`assess-v3`, 2026-12-19)
 - v3: yalnız Rusya'yı kapsayan 2017–2018 tatbikat seti başka çiftlere "kayıt yok" diye veriliyordu; İsrail–Türkiye'de "iş birliği askıda" yanlış çıkarımına yol açtı. İstem: kayıt yokluğundan sonuç çıkarma, iddiayı iddia olarak yaz, beklenti öteki ülkeye yönelik olsun.

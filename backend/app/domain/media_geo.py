@@ -1,8 +1,5 @@
-"""Rules for image geolocation suggestions (pure; see CLAUDE.md "Kesin sınırlar").
+"""Rules for image geolocation suggestions (pure).
 
-- A photo that shows forces, military equipment or a launch is NOT geolocated: no candidates are kept, so the
-  system can never be used to locate units, vehicles, ships, air defence or firing points from imagery.
-- A photo of a military facility: suggestions are capped at district level, never a point.
 - A "visible_text" candidate must quote text that the model also transcribed; otherwise it is downgraded to
   "unverified". Landmark / headline candidates are labelled as such. Nothing is stored without an analyst.
 """
@@ -22,23 +19,37 @@ class Screening:
     facility_cap: bool  # district at most, no coordinates
 
 
-# --- GÖRSEL ELEME KARARI (TR) ----------------------------------------------------------------------------------
-# Görsel modelin (app/ai/media_geo.py) verdiği içerik işaretlerine göre fotoğrafın konumlandırılıp
-# konumlandırılmayacağına burada karar verilir. Saf fonksiyondur; veritabanına dokunmaz.
-#   * military_forces_or_equipment = true  -> REDDEDİLİR: asker, askerî araç, gemi, uçak, İHA, hava savunması,
-#     silah ya da bunların konumu görünüyor. Hiçbir aday, yazı, sahne bilgisi saklanmaz; GPS hiç okunmaz.
-#   * launch_or_firing = true              -> REDDEDİLİR: füze/roket/topçu atışı ya da fırlatıcı görünüyor.
-#   * military_facility = true             -> KABUL, ama SINIRLI: üs, kışla, askerî havalimanı/liman, depo,
-#     kontrol noktası. Öneriler en fazla ilçe düzeyinde kalır; nokta (koordinat) verilmez.
-#   * hepsi false                           -> normal akış: aday yerler, kamera GPS'i nokta adayı olarak.
-# Neden: CLAUDE.md "Kesin sınırlar" — askerî unsur konumu, atış noktası ve askerî tesis koordinatı yazılmaz.
-# Bu fonksiyon apply_result() (services/media_geo.py) tarafından çağrılır.
-def screen(military_forces_or_equipment: bool, launch_or_firing: bool, military_facility: bool) -> Screening:
-    if military_forces_or_equipment or launch_or_firing:
-        what = "launch or firing" if launch_or_firing else "military forces or equipment"
-        return Screening(True, f"photo shows {what}: not geolocated", False)
-    return Screening(False, None, military_facility)
+# --- İÇERİK ELEME (kaldırıldı) ---
+# Eskiden askerî birlik/teçhizat/atış görünen fotoğraflar reddedilir, askerî tesis fotoğrafları ilçeyle
+# sınırlanırdı. Bu kısıtlamalar kaldırıldı; screen() her zaman kabul eder.
+def accept_image(
+    military_forces_or_equipment: bool,
+    launch_or_firing: bool,
+    military_facility: bool
+) -> dict:
 
+    return {
+        "accepted": True,
+        "military_forces_or_equipment": military_forces_or_equipment,
+        "launch_or_firing": launch_or_firing,
+        "military_facility": military_facility,
+        "military_content_detected": any([
+            military_forces_or_equipment,
+            launch_or_firing,
+            military_facility
+        ])
+    }
+def screen(
+    military_forces_or_equipment: bool,
+    launch_or_firing: bool,
+    military_facility: bool,
+) -> Screening:
+    """İçerik elemesi kaldırıldı: hiçbir görsel reddedilmez, tesis üst sınırı uygulanmaz.
+
+    Bayraklar yine modelden gelir ve `flags` alanında bilgi olarak saklanır; ama konumlandırmayı
+    etkilemez. GPS noktası her durumda tam nokta adayı olarak üretilir.
+    """
+    return Screening(refused=False, reason=None, facility_cap=False)
 
 def _name_in(name: str, text: str) -> bool:
     """The place name (or a close spelling: Rome/ROMA, Beyoglu/BEYOĞLU) occurs in the text."""

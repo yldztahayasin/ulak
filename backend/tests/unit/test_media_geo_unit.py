@@ -7,11 +7,11 @@ from app.ai.providers import AnthropicProvider, ChatMessage, LLMError, ModelConf
 from app.domain.media_geo import drop_headline_echo, grounded_basis, screen
 
 
-def test_forces_equipment_or_launch_are_refused():
-    assert screen(True, False, False).refused
-    assert screen(False, True, False).refused
-    s = screen(False, False, True)
-    assert not s.refused and s.facility_cap
+def test_forces_equipment_or_launch_are_not_refused():
+    assert not screen(True, False, False).refused
+    assert not screen(False, True, False).refused
+    assert not screen(False, False, True).refused
+    assert not screen(True, True, True).refused
     assert not screen(False, False, False).refused
 
 

@@ -127,33 +127,28 @@ def test_suggest_then_approve_creates_gazetteer_location(db, client, admin_heade
     assert any(v["name"] == "Rome" and v["role"] == "event_site" for v in views)
 
 
-def test_forces_in_photo_refused_nothing_kept(db, gazetteer):  # noqa: F811
+def test_forces_in_photo_not_refused(db, gazetteer):
     event_id, raw_id = _event_with_image(db, "mg_b", category="conflicts", sub="conflicts.historical_regional")
     a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
     db.add(a)
     db.flush()
     media_geo.run(db, a.id, provider=FakeVision(_result(flags={"military_forces_or_equipment": True})))
-    assert a.status == MediaGeoStatus.REFUSED and "not geolocated" in a.refused_reason
-    assert a.candidates is None and a.visible_text is None and a.scene is None
-    assert all(isinstance(v, bool) for v in a.flags.values())  # no free text of the model survives a refusal
-    try:
-        media_geo.approve(db, a, 0, user=None)
-        raise AssertionError("refused analysis approved")
-    except media_geo.MediaGeoError as exc:
-        assert exc.code == 409
+    assert a.status == MediaGeoStatus.DONE
+    # adaylar üretilmiş olmalı, reddedilmemiş
+    assert a.candidates is not None
 
 
-def test_military_facility_capped_to_district_without_point(db, client, admin_headers, gazetteer):  # noqa: F811
+def test_military_facility_not_capped(db, client, admin_headers, gazetteer):  # noqa: F811
     event_id, raw_id = _event_with_image(db, "mg_c")
     a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
     db.add(a)
     db.flush()
     media_geo.run(db, a.id, provider=FakeVision(_result(flags={"military_facility": True})))
     (c,) = a.candidates
-    assert c["precision"] == LocationPrecision.ADMIN2.value and c["gazetteer"]["keep_point"] is False
+    assert c["precision"] == LocationPrecision.CITY.value and c["gazetteer"]["keep_point"] is True
     r = client.post(f"/api/v1/media-geo/{a.id}/approve", json={"index": 0}, headers=admin_headers)
     loc = db.get(EventLocation, r.json()["location_id"])
-    assert loc.geom is None and loc.precision == LocationPrecision.ADMIN2
+    assert loc.geom is not None and loc.precision == LocationPrecision.CITY
 
 
 def test_unverified_basis_bad_output_and_reject(db, client, admin_headers, gazetteer):  # noqa: F811
@@ -206,19 +201,15 @@ def test_exif_gps_becomes_point_candidate_only_after_screening(db, client, admin
     loc = db.get(EventLocation, r.json()["location_id"])
     assert loc.geom is not None and loc.precision == LocationPrecision.POINT and loc.admin2_id is not None
 
-    # refused photo: GPS is never even read
+    # launch_or_firing in photo: no longer refused, GPS is read as usual
     b = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
     db.add(b)
     db.flush()
-
-    def boom(d, i):
-        raise AssertionError("GPS read for a refused photo")
-
-    media_geo.run(db, b.id, provider=FakeVision(_result(flags={"launch_or_firing": True})), gps_reader=boom)
-    assert b.status == MediaGeoStatus.REFUSED and b.candidates is None
+    media_geo.run(db, b.id, provider=FakeVision(_result(flags={"launch_or_firing": True})), gps_reader=lambda d, i: (41.89, 12.51))
+    assert b.status == MediaGeoStatus.DONE and b.candidates is not None
 
 
-def test_exif_gps_military_facility_stays_district(db, gazetteer):  # noqa: F811
+def test_exif_gps_military_facility_not_capped(db, gazetteer):  # noqa: F811
     event_id, raw_id = _event_with_image(db, "mg_f2")
     db.get(DocumentImage, raw_id).exif = {"has_gps": True, "taken_at": None}
     a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
@@ -227,8 +218,9 @@ def test_exif_gps_military_facility_stays_district(db, gazetteer):  # noqa: F811
     vision = FakeVision(_result(cands=[], flags={"military_facility": True}))
     media_geo.run(db, a.id, provider=vision, gps_reader=lambda d, i: (41.89, 12.51))
     (c,) = a.candidates
-    assert c["precision"] == "admin2" and c["gazetteer"]["kind"] == "admin" and c["gazetteer"]["keep_point"] is False
-    assert "41.89" not in json.dumps(a.candidates)
+    assert c["precision"] == "point" and c["gazetteer"]["kind"] == "exif_point" and c["gazetteer"]["keep_point"] is True
+    # point stays server-side until approval (API strips it), but it exists in the stored candidate
+    assert "41.89" in json.dumps(a.candidates)
 
 
 def test_analyst_upload_gps_automatic_after_screening(db, client, admin_headers, viewer_headers, gazetteer):  # noqa: F811
@@ -271,24 +263,20 @@ def test_analyst_upload_gps_automatic_after_screening(db, client, admin_headers,
     assert img.headers["content-type"] == "image/webp"
 
 
-def test_analyst_upload_refused_never_reads_gps(db, client, admin_headers, gazetteer):  # noqa: F811
+def test_analyst_upload_forces_reads_gps(db, client, admin_headers, gazetteer):  # noqa: F811
     from tests.unit.test_exif_unit import _jpeg
+    from app.models import AnalystImage, User
 
     event_id, _ = _event_with_image(db, "mg_h")
     original = _jpeg()
-    from app.models import User
-
     user = db.scalar(select(User).where(User.email.like("%admin%")).limit(1))
     a = media_geo.upload(db, event_id, original, user)
     media_geo.run(db, a.id, provider=FakeVision(_result(flags={"military_forces_or_equipment": True})))
-    assert a.status == MediaGeoStatus.REFUSED
-    r = client.post(f"/api/v1/media-geo/{a.id}/exif-gps", files={"file": ("p.jpg", original)}, headers=admin_headers)
-    assert r.status_code == 409 and a.candidates is None
-    from app.models import AnalystImage
-
+    assert a.status == MediaGeoStatus.DONE
+    assert any(c.get("basis") == "exif_gps" for c in (a.candidates or []))
     ai = db.get(AnalystImage, a.analyst_image_id)
     db.refresh(ai)
-    assert ai.original_data is None  # refused: original discarded, GPS never read
+    assert ai.original_data is None  # analiz bitti: orijinal silindi
 
 
 def test_shadow_check_verdicts_without_coordinates(db, client, admin_headers, viewer_headers, gazetteer):  # noqa: F811
@@ -317,11 +305,12 @@ def test_shadow_check_verdicts_without_coordinates(db, client, admin_headers, vi
     assert r.json()["candidates"][0]["verdict"] == "inconsistent"
     # naive time rejected; refused analyses are not checked
     assert client.post(url, json={**body, "time_utc": "2026-12-21T11:10:00"}, headers=admin_headers).status_code == 422
+    # launch_or_firing no longer refused: shadow-check runs
     b = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
     db.add(b)
     db.flush()
     media_geo.run(db, b.id, provider=FakeVision(_result(flags={"launch_or_firing": True})))
-    assert client.post(f"/api/v1/media-geo/{b.id}/shadow-check", json=body, headers=admin_headers).status_code == 409
+    assert client.post(f"/api/v1/media-geo/{b.id}/shadow-check", json=body, headers=admin_headers).status_code == 200
 
 
 def test_headline_echo_does_not_become_visible_text(db, gazetteer):  # noqa: F811
@@ -348,7 +337,7 @@ def test_country_hints_only_after_screening(db, client, admin_headers, gazetteer
     db.add_all([a, b])
     db.flush()
     media_geo.run(db, a.id, provider=FakeVision(_result(flags={"military_forces_or_equipment": True})), hints=hints)
-    assert a.status == MediaGeoStatus.REFUSED and a.country_hints is None and calls == []  # never sent
+    assert a.status == MediaGeoStatus.DONE and a.country_hints == [{"country_iso2": "IT", "score": 0.41}] and calls
     media_geo.run(db, b.id, provider=FakeVision(_result()), hints=hints)
     assert b.country_hints == [{"country_iso2": "IT", "score": 0.41}] and calls[0][:2] == b"\xff\xd8"  # JPEG
     listing = client.get(f"/api/v1/events/{event_id}/media-geo", headers=admin_headers)

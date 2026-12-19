@@ -61,7 +61,7 @@ Filtreler panelin tamamında ortaktır: harita, zaman çizelgesi, liste ve göst
 - Son 30 günün çatışma olayları haritada gösterilmez, listede görünür (güvenlik gereği gecikme).
 - Sınırlar temsilîdir, resmî görüş değildir (Natural Earth, geoBoundaries).
 - **Olay yerleri** (sol üstte açılıp kapanır): turuncu alanlar haberde adı geçen olay yerinin ili/ilçesidir (uzaklaştıkça il, yakınlaştıkça ilçe); sarı noktalar adı geçen şehir/kasabanın koordinatıdır — **olayın tam noktası değildir**. Noktaya tıklayınca olay açılır; kümeye tıklayınca yakınlaşır.
-- Haritada **yalnız olay yeri** gösterilir. Saldırının iddia edilen çıkış yeri yalnız olay sayfasında, ülke/il düzeyinde "iddia" olarak yazar; askerî unsurların konumu hiçbir yerde gösterilmez.
+- Haritada **yalnız olay yeri** gösterilir. 
 - Altlık harita (şehir adları, yollar, su alanları) OpenStreetMap verisidir ve **bizim sunucumuzdan** gelir; dış harita servisi kullanılmaz, çevrimdışı da çalışır. Yakınlaştırma en fazla 9 (ülke/il ölçeği); sokak düzeyi yoktur. Altlık kurulu değilse harita yalnız sınırları gösterir.
 - Harita yerine "Harita çizilemedi: WebGL kullanılamıyor" uyarısı görürseniz tarayıcıda donanım hızlandırmayı açın (Chrome: Ayarlar → Sistem → "Kullanılabilir olduğunda grafik hızlandırmayı kullan") ve sayfayı yenileyin. Liste ve filtreler haritasız da çalışır.
 
@@ -101,7 +101,7 @@ Her yer için: rolü (olay yeri / adı geçen / iddia edilen çıkış), hassasi
 
 ### Görsellerden konum önerisi (olay sayfası)
 Olayın haber görselleri varsa **Görsellerden konum önerileri** paneli görünür. İnceleme yetkisi olanlar **Konum önerisi al** der; yerel görsel model fotoğraftaki tabelaları/yazıları ve tanınan yerleri okuyup yer **adı** önerir (koordinat önermez). Her öneri bir dayanakla gelir: *görünen yazı* (fotoğrafta okunan yazıyla doğrulandı), *tanınan yer*, *yalnız başlık* ya da *doğrulanmadı*. Gazetecide bulunan öneriyi **Onayla** ile olay yeri olarak eklersiniz; uymuyorsa **Önerileri reddet**.
-- Asker, askerî araç/gemi/uçak, hava savunması ya da atış/fırlatma görünen fotoğraflar **konumlandırılmaz** (yer bilgisi hiç saklanmaz). Askerî tesis görünen fotoğraflarda öneriler en fazla ilçe düzeyindedir.
+
 - Model sırayla çalışır (GPU); kuyrukta haber işleme varsa birkaç dakika sürebilir.
 - **EXIF:** her görselin altında çekim zamanı, kamera ve yazılım görünür. Fotoğraf olaydan eskiyse *yeniden kullanılmış olabilir* uyarısı, düzenleme yazılımı izi varsa uyarı çıkar. GPS koordinatı hiç gösterilmez ve saklanmaz; yalnız *kamera GPS (ilçe)* önerisi olarak gelir.
 - **Görsel ekle:** başka yerden gelen bir fotoğrafı olaya ekleyip öneri isteyebilirsiniz (JPEG/PNG/WebP/GIF, en fazla 20 MB). Fotoğrafta GPS varsa, eleme geçince tarayıcı orijinali bir kez daha gönderir ve ilçe önerisi eklenir. Sayfayı kapattıysanız aynı dosyayı yeniden seçmeniz istenir.

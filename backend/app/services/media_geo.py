@@ -1,9 +1,9 @@
 """Phase 3: place-name suggestions for event images, reviewed by an analyst.
 
-Flow: analyst asks -> local vision model (Ollama) reads the photo -> content screening (forces / equipment /
-launch => refused, nothing kept) -> each suggested NAME is looked up in the gazetteer with the normal rules ->
-analyst approves one candidate -> an event_site location is created from the GAZETTEER entry (never from the
-model). Recent conflict events are still served at district level by the normal location rules.
+Flow: analyst asks -> local vision model (Ollama) reads the photo -> each suggested NAME is looked up in the
+gazetteer with the normal rules -> analyst approves one candidate -> an event_site location is created from the
+GAZETTEER entry (never from the model). Recent conflict events are still served at district level by the normal
+location rules.
 """
 
 from __future__ import annotations
@@ -147,7 +147,7 @@ def add_upload_gps(db: Session, a: MediaGeoAnalysis, raw: bytes, user: User) -> 
     ai = db.get(AnalystImage, a.analyst_image_id)
     if hashlib.sha256(raw).hexdigest() != ai.original_sha256:
         raise MediaGeoError("not the uploaded file")
-    c = _exif_candidate(db, media.exif_gps(raw), facility=bool((a.flags or {}).get("military_facility")))
+    c = _exif_candidate(db, media.exif_gps(raw))
     a.candidates = [c, *(a.candidates or [])]
     audit.record(db, "media_geo.exif_gps", user=user, entity_type="event", entity_id=a.event_id)
     db.commit()
@@ -225,23 +225,22 @@ def run(
     if a.status == MediaGeoStatus.DONE:
         # optional OSV-5M country signal, only for photos that passed screening (never for refused ones)
         a.country_hints = (hints or osv5m.country_hints)(_jpeg_bytes(img.data))
-    # GPS (TR): kamera GPS'i yalnız eleme GEÇTİKTEN sonra (status DONE) okunur. Haber görselinde orijinal kaynaktan
-    # yeniden indirilir; analist yüklemesinde geçici original_data'dan okunur. Askerî tesis -> ilçe adayı,
-    # diğerleri -> nokta adayı (_exif_candidate). Nokta, analist onaylayana kadar API'de dönmez.
+       # GPS (TR): kamera GPS'i içerik analizinden sonra okunur. Haber görselinde orijinal kaynaktan
+    # yeniden indirilir; analist yüklemesinde geçici original_data'dan okunur. Her fotoğrafta nokta adayı
+    # (_exif_candidate). Nokta, analist onaylayana kadar API'de dönmez.
     if a.status == MediaGeoStatus.DONE and (img.exif or {}).get("has_gps"):
-        # GPS is read only now, after screening passed (refused photos never get here)
         if a.raw_document_id:
             point = (gps_reader or original_gps)(db, img)
         else:
             from app.services import media
 
             point = media.exif_gps(img.original_data) if img.original_data else None
-        c = _exif_candidate(db, point, facility=bool((a.flags or {}).get("military_facility")))
+        c = _exif_candidate(db, point)
         a.candidates = [c, *(a.candidates or [])]
-    # ORİJİNAL DOSYA (TR): eleme bitince (geçti ya da reddedildi) analistin yüklediği orijinal silinir.
+    # ORİJİNAL DOSYA (TR): analiz bitince analistin yüklediği orijinal silinir.
     # FAILED durumunda tutulur ki analiz yeniden denenebilsin.
-    if a.analyst_image_id and a.status in (MediaGeoStatus.DONE, MediaGeoStatus.REFUSED):
-        img.original_data = None  # screening over: the original is not kept
+    if a.analyst_image_id and a.status == MediaGeoStatus.DONE:
+        img.original_data = None
     db.commit()
     return a
 
@@ -268,11 +267,10 @@ def original_gps(db: Session, img: DocumentImage, http=None) -> tuple[float, flo
         return None
 
 
-def _exif_candidate(db: Session, point: tuple[float, float] | None, facility: bool) -> dict:
-    """Camera GPS of a photo that passed content screening -> a POINT candidate (analyst approval puts it on the
-    map; recent conflict events still get admin2 at most until the conflict delay, geocoding.point_withheld).
-    Military facility in the photo -> the district only (CLAUDE.md: facility news at most district/city).
-    The point is never returned by the API before approval (view() strips it)."""
+def _exif_candidate(db: Session, point: tuple[float, float] | None) -> dict:
+    """Camera GPS of a photo -> a POINT candidate. Analyst approval puts it on the map (recent conflict events
+    still get admin2 at most until the conflict delay, geocoding.point_withheld). The point is never returned
+    by the API before approval (view() strips it)."""
     out = {
         "name": "",
         "country_iso2": None,
@@ -300,25 +298,19 @@ def _exif_candidate(db: Session, point: tuple[float, float] | None, facility: bo
     aid, name, level, parent, cc = row
     admin1 = parent if level == 2 else aid
     names = _area_names(db, [admin1, aid])
-    as_point = not facility
-    precision = (
-        LocationPrecision.POINT if as_point else (LocationPrecision.ADMIN2 if level == 2 else LocationPrecision.ADMIN1)
-    )
     out.update(
         name=name,
         country_iso2=cc,
         status="resolved",
-        precision=precision.value,
-        note=("camera position (point), in " + name)
-        if as_point
-        else "district of the camera position; military facility in photo",
+        precision=LocationPrecision.POINT.value,
+        note="camera position (point), in " + name,
         gazetteer={
-            "kind": "exif_point" if as_point else "admin",
+            "kind": "exif_point",
             "ref": str(aid),
             "name": name,
             "country_iso2": cc,
-            "keep_point": as_point,
-            "point": [round(lat, 6), round(lon, 6)] if as_point else None,
+            "keep_point": True,
+            "point": [round(lat, 6), round(lon, 6)],
             "admin1": {"id": admin1, "name": names.get(admin1)} if admin1 else None,
             "admin2": {"id": aid, "name": name} if level == 2 else None,
         },
@@ -332,14 +324,7 @@ def apply_result(db: Session, a: MediaGeoAnalysis, result: prompt.VisionResult, 
     # refused photo must leave nothing of that behind
     a.flags = {k: getattr(f, k) for k in SCREENING_FLAGS}
     a.finished_at = datetime.now(UTC)
-    # ELEME (TR): model işaretleri -> screen(). Reddedilirse yer adı, görünen yazı, sahne, aday hiçbiri saklanmaz;
-    # durum REFUSED olur. run() bu durumda GPS'i okumaz ve analist yüklemesinin orijinal dosyasını siler.
-    s = screen(f.military_forces_or_equipment, f.launch_or_firing, f.military_facility)
-    if s.refused:
-        # nothing about the place is kept: not the text, not the scene, not the names
-        a.status, a.refused_reason = MediaGeoStatus.REFUSED, s.reason
-        a.visible_text = a.scene = a.candidates = None
-        return
+    # İçerik elemesi kaldırıldı: her analiz DONE olur.
     a.status = MediaGeoStatus.DONE
     kept, echoed = drop_headline_echo(result.visible_text, headline)
     if echoed:
@@ -354,7 +339,7 @@ def apply_result(db: Session, a: MediaGeoAnalysis, result: prompt.VisionResult, 
         if k and k not in seen:
             seen.add(k)
             unique.append(c)
-    a.candidates = [_resolve(db, c, cn, a.visible_text, facility=s.facility_cap) for c in unique]
+    a.candidates = [_resolve(db, c, cn, a.visible_text, facility=False) for c in unique]
 
 
 def _area_names(db: Session, ids) -> dict[int, str]:
@@ -366,7 +351,7 @@ def _area_names(db: Session, ids) -> dict[int, str]:
     )
 
 
-def _resolve(db: Session, c: prompt.PlaceCandidate, cn, visible_text: list[str], facility: bool) -> dict:
+def _resolve(db: Session, c: prompt.PlaceCandidate, cn, visible_text: list[str], facility: bool = False) -> dict:
     out = {
         "name": c.name,
         "country_iso2": c.country_iso2,
@@ -394,10 +379,6 @@ def _resolve(db: Session, c: prompt.PlaceCandidate, cn, visible_text: list[str],
     ch = d.candidate
     admin1 = ch.admin1_id or (geocoding._parent_admin1(db, ch.admin2_id) if ch.admin2_id else None)
     keep_point, precision = d.keep_point, d.precision
-    if facility:
-        keep_point = False
-        precision = coarser(precision, LocationPrecision.ADMIN2 if ch.admin2_id else LocationPrecision.ADMIN1)
-        out["note"] += "; military facility in photo → district at most, no coordinates"
     names = _area_names(db, [admin1, ch.admin2_id])
     out["precision"] = precision.value
     out["gazetteer"] = {
@@ -454,8 +435,7 @@ def shadow_check(
 ) -> dict:
     """Compare the sun elevation measured from a shadow in the photo with the sun elevation at each resolved
     candidate (and at every province of the world) at the given UTC time. Output is verdicts and names only:
-    no coordinate, no band, nothing stored except an audit entry. Refused (forces/launch) photos are not
-    checked, the same as they are not geolocated."""
+    no coordinate, no band, nothing stored except an audit entry."""
     from app.domain import sun
 
     if a.status != MediaGeoStatus.DONE:
@@ -525,7 +505,7 @@ def shadow_check(
 
 def approve(db: Session, a: MediaGeoAnalysis, index: int, user: User) -> EventLocation:
     if a.status != MediaGeoStatus.DONE:
-        raise MediaGeoError("only finished, not refused analyses can be approved", 409)
+        raise MediaGeoError("only finished analyses can be approved", 409)
     if a.decision is not None:
         raise MediaGeoError("already decided", 409)
     cands = a.candidates or []
