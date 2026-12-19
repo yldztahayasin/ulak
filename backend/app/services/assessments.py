@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import assessments as ai
 from app.ai.providers import LLMError, LLMProvider, ProviderUnavailableError
+from app.domain.history import JME_RU
 from app.models import AIModel, AIProcessingLog, Country, CountryAssessment
 from app.services import history, relations
 from app.services.titles import default_model
@@ -80,6 +81,8 @@ def evidence(db: Session, a: str, b: str) -> tuple[list[dict], int]:
     n = 0
     for d in past["datasets"]:
         records = [r for r in past["records"] if r["dataset"] == d["key"]]
+        if d["key"] == JME_RU and "RU" not in (a, b):
+            continue  # it lists only exercises with Russia: "none recorded" would be false for other pairs
         for text in _past_lines(d, records):
             n += 1
             out.append({"n": f"P{n}", "text": text, "said": text, "source": d["name"], "url": d["url"]})

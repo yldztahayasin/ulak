@@ -54,6 +54,7 @@ def test_assessment_is_made_checked_served_and_reviewed(client, db, src, viewer_
     (kept,) = c["outlook"]  # an invented number and an unknown reference are left out
     assert kept["likelihood"] == "possible" and c["confidence"] == "low"  # one source allows no more
     assert body["assessment"]["evidence"][0]["n"] == "G1"
+    assert not any("2017" in e["text"] for e in body["assessment"]["evidence"])  # the Russia-only dataset
     log = db.scalar(select(AIProcessingLog).where(AIProcessingLog.task == "assessment"))
     assert {d["reason"] for d in log.unsupported_fields} == {"number not in the evidence", "unknown evidence"}
 

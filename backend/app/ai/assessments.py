@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.ai.providers import ChatMessage, LLMProvider, LLMResponse
 from app.domain.assessments import HORIZON_MONTHS, capped_confidence, capped_likelihood, problem, without_marks
 
-ASSESSMENT_VERSION = "assess-v2"
+ASSESSMENT_VERSION = "assess-v3"
 
 SYSTEM = f"""You are a careful strategic analyst. From numbered evidence you assess how two states may act towards each
 other in the next {HORIZON_MONTHS} months. You write in Turkish for a reader who wants to know what may happen and why.
@@ -38,6 +38,11 @@ Rules
 - refs: the evidence numbers a statement rests on. Every statement needs at least one; cite only what supports it.
   Write the numbers in refs only, never inside a sentence.
 - Never use a number, date or amount that is not in the evidence you cite. No percentages for likelihood.
+- The outlook is about conduct towards the OTHER of the two states. A deal with a third party belongs in it only if you
+  say how it changes conduct towards the other state.
+- What only a person or medium claims stays a claim in your sentences too: "... iddia ediliyor", "...'a göre". Keep who
+  sells and who buys as in the evidence.
+- Never conclude anything from missing records: no record is not proof that a tie ended or was suspended.
 - A past tie is background. It does not by itself make future cooperation likely.
 - Only the political, diplomatic, economic and defence-industrial conduct of states. Never positions or movements of
   forces, launch sites, targets, coordinates, operational military advice, or predictions of an attack's time or place.
