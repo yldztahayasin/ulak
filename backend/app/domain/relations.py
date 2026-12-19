@@ -92,6 +92,16 @@ def has_coordinates(text: str) -> bool:
     return bool(_COORDINATES.search(text))
 
 
+_TURKISH_CYPRIOT = re.compile(
+    r"KKTC|TRNC|ΤΔΒΚ|Kuzey Kıbrıs|North(?:ern)? Cyprus|Turkish Cypriot|Τουρκοκ[υύ]πρι|ψευδοκρ", re.I
+)
+
+
+def misnames_cyprus(sentence: str, quote: str) -> bool:
+    """The sentence speaks of the KKTC although the quote does not mention the Turkish Cypriot side."""
+    return bool(re.search(r"KKTC|Kuzey Kıbrıs", sentence)) and not _TURKISH_CYPRIOT.search(quote)
+
+
 _DESIGNATION = re.compile(r"(?<![\w-])([A-ZÇĞİÖŞÜ]{1,6})[- ]?(\d{1,4})(?![\d%])")
 _NAMED = re.compile(
     r"CAATSA|Eurofighter|Patriot|Bayraktar|K[ıi]z[ıi]lelma|KAAN|Belharra|Rafale|Leopard|Taurus|Starlink|"

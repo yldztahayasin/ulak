@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.ai.relations import ActsOut, check
-from app.domain.relations import Act, actor, group_topics, has_coordinates, locate_quote, system_keys
+from app.domain.relations import Act, actor, group_topics, has_coordinates, locate_quote, misnames_cyprus, system_keys
 
 TEXT = (
     "Ankara’da  imzalanan “Savunma İşbirliği Yol Haritası” iki ülkenin bakanlarınca duyuruldu. Uçaklar 2027'de gelecek."
@@ -81,3 +81,9 @@ def test_one_matter_is_one_topic():
     ]
     groups = sorted(sorted(a.id for a in g) for g in group_topics(acts, {("e5", "e6"), ("e6", "e7")}))
     assert groups == [["1", "2", "3"], ["4"], ["5", "6"], ["7"]]
+
+
+def test_cyprus_is_not_called_kktc():
+    assert misnames_cyprus("Türkiye, KKTC'yi suçladı.", "στρατιωτική συνεργασία Λευκωσίας και Παρισιού")
+    assert not misnames_cyprus("Türkiye, KKTC ile anlaştı.", "agreement with the TRNC")
+    assert not misnames_cyprus("Türkiye, Kıbrıs'ı suçladı.", "Λευκωσία")

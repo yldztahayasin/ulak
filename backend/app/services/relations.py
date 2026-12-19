@@ -169,7 +169,7 @@ def topics(db: Session, code: str, partner: str | None = None, include_demo: boo
             event_id=str(ev.id),
             pair=tuple(sorted((rel.actor_a, rel.actor_b))),
             type=rel.relation_type,
-            day=ev.event_date or (pub.date() if pub else None),
+            day=_day(ev, pub),
             keys=system_keys(rel.system, rel.quote),
         )
         for k, (rel, ev, _, _, pub) in rows.items()
@@ -194,6 +194,13 @@ def topics(db: Session, code: str, partner: str | None = None, include_demo: boo
         )
     out.sort(key=lambda t: (t["last"] or "", t["reports"]), reverse=True)
     return {"country": code, "partner": partner, "topics": out, "acts": len(acts), "reports_waiting": waiting(db)}
+
+
+def _day(ev: Event, published: datetime | None):
+    """The event day when the report names one; a year or month alone is stored as its first day, so it is not used."""
+    if ev.event_date and ev.event_date_precision == "day":
+        return ev.event_date
+    return published.date() if published else None
 
 
 def _item(rel: DocumentRelation, ev: Event, url, source, published, day) -> dict:

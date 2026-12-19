@@ -1,6 +1,7 @@
 """Acts between states: extraction per report, daily share, grouped reading."""
 
 import json
+from datetime import date
 
 from sqlalchemy import select
 
@@ -54,6 +55,10 @@ def test_acts_are_stored_with_proof_and_served(client, db, src, viewer_headers):
     assert client.get("/api/v1/countries/IT/acts?partner=EU", headers=viewer_headers).json()["topics"] == []
     assert client.get("/api/v1/countries/IT/acts?partner=IT", headers=viewer_headers).status_code == 422
     assert client.get("/api/v1/countries/IT/acts").status_code == 401
+    ev.event_date, ev.event_date_precision = date(2026, 1, 1), "year"
+    db.flush()
+    (topic,) = client.get("/api/v1/countries/IT/acts", headers=viewer_headers).json()["topics"]
+    assert topic["last"] == "2026-12-16"  # only the year is known: the day of the report
     visibility.hide(ev, "test")
     db.flush()
     assert client.get("/api/v1/countries/IT/acts", headers=viewer_headers).json()["topics"] == []

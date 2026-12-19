@@ -4,6 +4,7 @@ Pilot 2026-12-19, 50 reports labelled by hand: 37 of 45 main country relations f
 list), about 9 of 72 wrong. Since then: own types for exercises and allied missions, a mandatory speaker,
 commentary and background excluded, denials have a stage. v2 (v1: 6 of 27 wrong): who counts as the state, the act
 must be aimed at the other side, and a Turkish sentence per act.
+v3: the Republic of Cyprus was called KKTC in some sentences; speakers in Latin letters.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from app.ai.providers import ChatMessage, LLMProvider, LLMResponse
 from app.ai.summary_check import check_translation
 from app.domain import relations as domain
 
-RELATIONS_VERSION = "relations-v2"
+RELATIONS_VERSION = "relations-v3"
 MAX_TEXT = 6000
 NO_QUOTE = "quote not in the report"
 
@@ -37,6 +38,9 @@ summary_tr
 - After the quote: one short Turkish sentence (at most 20 words) saying what a did towards b. If you cannot write
   such a sentence from the report, leave the act out.
 
+- The Republic of Cyprus (CY, Λευκωσία, Κυπριακή Δημοκρατία) is "Kıbrıs" in Turkish. KKTC is only the Turkish Cypriot
+  side in the north; never use it for CY.
+
 type
 - agreement; joint_exercise; military_cooperation (training, joint flight or patrol, allied mission, air policing);
   arms_transfer; co_production; visit_or_talks; support; sanction_or_restriction (lifting, suspending or easing one:
@@ -45,7 +49,9 @@ type
 - proposed; negotiating; signed_or_decided; in_progress; completed (held, delivered); ended_or_cancelled; denied (a
   state denies that the act exists or is planned); statement_only (only words, nothing decided). A bill that has not
   become law is proposed. basis
-- fact: the report states it as fact. official_claim: a state or its official says it; put them in speaker.
+- fact: the report states it as fact. official_claim: a state or its official says it; put them in speaker
+  (office and name, in
+  Turkish and Latin letters).
   media_report: the report repeats another medium or unnamed sources; put that medium in speaker. opinion:
   commentary, analysis, speculation or politicians without state office. timing
 - current: the news of this report. background: older history told as context.
@@ -109,7 +115,7 @@ def check(out: ActsOut, text: str, countries: set[str]) -> tuple[list[dict], lis
         a, b = domain.actor(x.a, countries), domain.actor(x.b, countries)
         span = domain.locate_quote(x.quote, text)
         reason = None
-        bad_summary = check_translation(x.summary_tr, text, "tr")
+        bad_summary = check_translation(x.summary_tr, text, "tr") or domain.misnames_cyprus(x.summary_tr, x.quote)
         if not a or not b or a == b:
             reason = "actors"
         elif x.basis == "opinion":
