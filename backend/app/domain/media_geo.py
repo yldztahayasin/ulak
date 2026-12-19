@@ -22,23 +22,17 @@ class Screening:
 # --- İÇERİK ELEME (kaldırıldı) ---
 # Eskiden askerî birlik/teçhizat/atış görünen fotoğraflar reddedilir, askerî tesis fotoğrafları ilçeyle
 # sınırlanırdı. Bu kısıtlamalar kaldırıldı; screen() her zaman kabul eder.
-def accept_image(
-    military_forces_or_equipment: bool,
-    launch_or_firing: bool,
-    military_facility: bool
-) -> dict:
+def accept_image(military_forces_or_equipment: bool, launch_or_firing: bool, military_facility: bool) -> dict:
 
     return {
         "accepted": True,
         "military_forces_or_equipment": military_forces_or_equipment,
         "launch_or_firing": launch_or_firing,
         "military_facility": military_facility,
-        "military_content_detected": any([
-            military_forces_or_equipment,
-            launch_or_firing,
-            military_facility
-        ])
+        "military_content_detected": any([military_forces_or_equipment, launch_or_firing, military_facility]),
     }
+
+
 def screen(
     military_forces_or_equipment: bool,
     launch_or_firing: bool,
@@ -50,6 +44,7 @@ def screen(
     etkilemez. GPS noktası her durumda tam nokta adayı olarak üretilir.
     """
     return Screening(refused=False, reason=None, facility_cap=False)
+
 
 def _name_in(name: str, text: str) -> bool:
     """The place name (or a close spelling: Rome/ROMA, Beyoglu/BEYOĞLU) occurs in the text."""

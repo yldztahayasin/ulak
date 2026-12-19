@@ -81,9 +81,7 @@ class TitleResult:
 
 
 _QUOTED = re.compile(r"[\"“”«»][^\"“”«»]*[\"“”«»]|(?<!\w)['‘][^'’‘]*['’](?!\w)")
-_ENGLISH = re.compile(
-    r"(?<![\w'’])(the|of|and|with|for|from|by|to|after|over|says)(?![\w'’])", re.IGNORECASE
-)
+_ENGLISH = re.compile(r"(?<![\w'’])(the|of|and|with|for|from|by|to|after|over|says)(?![\w'’])", re.IGNORECASE)
 
 
 def _names_in(text: str) -> list[str]:

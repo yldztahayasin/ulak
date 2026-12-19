@@ -358,7 +358,8 @@ def process_document(
         source_name=source.name if source else None,
     )
     schema = llm_json_schema(
-        [t.slug for t in taxonomy], [f"{t.slug}.{sub}" for t in taxonomy for sub in t.subcategories],
+        [t.slug for t in taxonomy],
+        [f"{t.slug}.{sub}" for t in taxonomy for sub in t.subcategories],
         early_exit=all(p.config.provider == "ollama" for _, p in providers),
     )
     run = run_extraction([p for _, p in providers], messages, int(_setting(db, "ai.max_json_retries", 2)), schema)
@@ -656,9 +657,7 @@ def settle_cheap(db: Session, limit: int | None = 300) -> int:
     """Finish pending documents that need no model call, so they do not hold dispatch slots of the AI worker
     (2026-12-19: 47 % of a 7,300 document backlog). limit=None: the whole backlog."""
     rows = db.execute(
-        select(
-            RawDocument.id, RawDocument.title, RawDocument.raw_content, Source.config, RawDocument.relevance_score
-        )
+        select(RawDocument.id, RawDocument.title, RawDocument.raw_content, Source.config, RawDocument.relevance_score)
         .outerjoin(Source, Source.id == RawDocument.source_id)
         .where(RawDocument.status == ProcessingStatus.PENDING)
         .order_by(RawDocument.published_at.desc().nulls_last())

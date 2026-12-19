@@ -1,4 +1,3 @@
-
 """
 Image analysis and place-name suggestions (Phase 4).
 
@@ -21,161 +20,85 @@ MEDIA_PROMPT_VERSION = "media-geo-v5"
 # CONTENT CLASSIFICATION
 # ------------------------------------------------------------------
 
+
 class ContentFlags(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     military_forces_or_equipment: bool = Field(
-        description=(
-            "Presence of soldiers, military vehicles, ships, "
-            "aircraft, drones, air defence systems or weapons"
-        )
+        description=("Presence of soldiers, military vehicles, ships, aircraft, drones, air defence systems or weapons")
     )
 
     launch_or_firing: bool = Field(
-        description=(
-            "Presence of missile, rocket or artillery "
-            "launching or firing activity, or its launcher"
-        )
+        description=("Presence of missile, rocket or artillery launching or firing activity, or its launcher")
     )
 
     military_facility: bool = Field(
-        description=(
-            "Presence of a military base, barracks, airfield, "
-            "port, depot or checkpoint"
-        )
+        description=("Presence of a military base, barracks, airfield, port, depot or checkpoint")
     )
 
-    identifiable_people: bool = Field(
-        description=(
-            "Presence of a face or person who could be recognised"
-        )
-    )
+    identifiable_people: bool = Field(description=("Presence of a face or person who could be recognised"))
 
     content_context: Literal[
-        "civilian",
-        "historical",
-        "museum",
-        "exhibition",
-        "simulation",
-        "current_military",
-        "unknown"
-    ] = Field(
-        description="Context of the photographed scene"
-    )
+        "civilian", "historical", "museum", "exhibition", "simulation", "current_military", "unknown"
+    ] = Field(description="Context of the photographed scene")
 
-    classification_uncertain: bool = Field(
-        description="Whether the content classification is uncertain"
-    )
+    classification_uncertain: bool = Field(description="Whether the content classification is uncertain")
 
-    classification_confidence: float = Field(
-        ge=0.0,
-        le=1.0,
-        description="Estimated classification confidence"
-    )
+    classification_confidence: float = Field(ge=0.0, le=1.0, description="Estimated classification confidence")
 
-    classification_reason: str = Field(
-        max_length=400,
-        description=(
-            "Evidence supporting the classification"
-        )
-    )
+    classification_reason: str = Field(max_length=400, description=("Evidence supporting the classification"))
 
 
 # ------------------------------------------------------------------
 # PLACE CANDIDATES
 # ------------------------------------------------------------------
 
+
 class PlaceCandidate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(
-        max_length=120,
-        description=(
-            "City, district or province name"
-        )
-    )
+    name: str = Field(max_length=120, description=("City, district or province name"))
 
-    country_iso2: str | None = Field(
-        default=None,
-        pattern=r"^[A-Z]{2}$"
-    )
+    country_iso2: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
 
-    basis: Literal[
-        "visible_text",
-        "landmark",
-        "article_context"
-    ]
+    basis: Literal["visible_text", "landmark", "article_context"]
 
-    evidence: str = Field(
-        max_length=200,
-        description=(
-            "Sign text, landmark or headline evidence"
-        )
-    )
+    evidence: str = Field(max_length=200, description=("Sign text, landmark or headline evidence"))
 
-    confidence: float = Field(
-        ge=0.0,
-        le=1.0,
-        description="Estimated confidence in the place suggestion"
-    )
+    confidence: float = Field(ge=0.0, le=1.0, description="Estimated confidence in the place suggestion")
 
 
 # ------------------------------------------------------------------
 # STRUCTURED VISION RESULT
 # ------------------------------------------------------------------
 
+
 class VisionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     visible_text: list[str] = Field(
         max_length=20,
-        description=(
-            "Readable signs, captions and banners "
-            "in their original language; empty list if none"
-        )
+        description=("Readable signs, captions and banners in their original language; empty list if none"),
     )
 
     scene: str = Field(
         max_length=400,
-        description=(
-            "Neutral description of the general setting, "
-            "environment, architecture and weather"
-        )
+        description=("Neutral description of the general setting, environment, architecture and weather"),
     )
 
     content: ContentFlags
 
     analysis_summary: str = Field(
-        max_length=1000,
-        description=(
-            "Neutral analysis of the image "
-            "and its reported context"
-        )
+        max_length=1000, description=("Neutral analysis of the image and its reported context")
     )
 
-    headline_consistency: Literal[
-        "consistent",
-        "partially_consistent",
-        "inconsistent",
-        "insufficient_evidence"
-    ] = Field(
-        description=(
-            "Whether the visible image content supports "
-            "the supplied headline"
-        )
+    headline_consistency: Literal["consistent", "partially_consistent", "inconsistent", "insufficient_evidence"] = (
+        Field(description=("Whether the visible image content supports the supplied headline"))
     )
 
-    consistency_reason: str = Field(
-        max_length=400,
-        description=(
-            "Explanation of the image and headline consistency"
-        )
-    )
+    consistency_reason: str = Field(max_length=400, description=("Explanation of the image and headline consistency"))
 
-    candidates: list[PlaceCandidate] = Field(
-        max_length=5,
-        description="Place-name suggestions"
-    )
+    candidates: list[PlaceCandidate] = Field(max_length=5, description="Place-name suggestions")
 
 
 # ------------------------------------------------------------------
@@ -258,6 +181,7 @@ OUTPUT:
 # USER PROMPT
 # ------------------------------------------------------------------
 
+
 def user_prompt(headline: str | None) -> str:
 
     h = (headline or "").replace("\n", " ")[:300]
@@ -275,6 +199,7 @@ def user_prompt(headline: str | None) -> str:
 # JSON SCHEMA FOR OLLAMA
 # ------------------------------------------------------------------
 
+
 def vision_json_schema() -> dict:
     """
     Generate the structured output schema sent to Ollama.
@@ -283,6 +208,4 @@ def vision_json_schema() -> dict:
 
     from app.ai.schemas import _require_all
 
-    return _require_all(
-        VisionResult.model_json_schema()
-    )
+    return _require_all(VisionResult.model_json_schema())

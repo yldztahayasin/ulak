@@ -96,9 +96,7 @@ def _same_pool(ev: Event):
 
 def _origin_of(db: Session, ev: Event) -> DataOrigin:
     """Origin of an event from its reports: "manual" only while every report was uploaded by hand."""
-    found = set(
-        db.scalars(select(ProcessedDocument.data_origin).where(ProcessedDocument.id.in_(_doc_ids(db, ev.id))))
-    )
+    found = set(db.scalars(select(ProcessedDocument.data_origin).where(ProcessedDocument.id.in_(_doc_ids(db, ev.id)))))
     if not found or ev.data_origin == DataOrigin.DEMO:
         return ev.data_origin
     return found.pop() if len(found) == 1 else DataOrigin.REAL
