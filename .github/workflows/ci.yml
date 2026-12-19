@@ -22,7 +22,10 @@ jobs:
         image: redis:7-alpine
         ports: ["56379:6379"]
     steps:
-      - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
+  with:
+    ref: ${{ github.ref }}
+    fetch-depth: 0
         with:
           ref: ${{ github.sha }}
       - name: Database (PostgreSQL 16 + PostGIS + pgvector, same image as compose)
@@ -54,8 +57,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+  - uses: actions/checkout@v6
+  with:
+    ref: ${{ github.ref }}
+    fetch-depth: 0      
+    - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
@@ -72,8 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - name: "Configure a throw-away .env (offline mode: CI must not crawl real sources)"
+  - uses: actions/checkout@v6
+  with:
+    ref: ${{ github.ref }}
+    fetch-depth: 0      - name: "Configure a throw-away .env (offline mode: CI must not crawl real sources)"
         run: |
           cp .env.example .env
           rnd() { python3 -c "import secrets;print(secrets.token_urlsafe(32))"; }
@@ -116,8 +124,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+  - uses: actions/checkout@v6
+  with:
+    ref: ${{ github.ref }}
+    fetch-depth: 0
+          - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pip-audit && pip-audit -r backend/requirements.txt
