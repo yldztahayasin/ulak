@@ -234,6 +234,45 @@
     "admin2": "ilçe",
     "point": "nokta (analist onaylı)"
   },
+  "acts": {
+    "title": "Ülkeler arası gelişmeler",
+    "note": "Haberlerde bir ülkenin diğerine karşı somut olarak yaptığı, kararlaştırdığı veya resmen söylediği şeyler. Aynı konudaki haberler tek başlıkta toplanır. YZ çıkarımıdır; her satır haberdeki alıntısına dayanır, hatalı olabilir. Haber sayısı önem göstergesi değildir.",
+    "waiting": "{{count}} haber henüz incelenmedi.",
+    "none": "Kayıtlı somut gelişme yok.",
+    "counts": "{{reports}} haber · {{sources}} kaynak",
+    "claimed": "iddia eden: {{who}}",
+    "openEvent": "Olay",
+    "source": "Kaynak",
+    "showAll": "Tümünü göster ({{count}})",
+    "type": {
+      "agreement": "Anlaşma",
+      "joint_exercise": "Ortak tatbikat",
+      "military_cooperation": "Askerî iş birliği",
+      "arms_transfer": "Silah tedariki",
+      "co_production": "Ortak üretim",
+      "visit_or_talks": "Görüşme / ziyaret",
+      "support": "Destek",
+      "sanction_or_restriction": "Yaptırım / kısıtlama",
+      "dispute": "Anlaşmazlık",
+      "military_incident": "Askerî olay",
+      "mediation": "Arabuluculuk"
+    },
+    "stage": {
+      "proposed": "öneri",
+      "negotiating": "müzakere",
+      "signed_or_decided": "imzalandı / karar alındı",
+      "in_progress": "sürüyor",
+      "completed": "tamamlandı",
+      "ended_or_cancelled": "sona erdi / iptal",
+      "denied": "yalanlandı",
+      "statement_only": "yalnız açıklama"
+    },
+    "org": {
+      "EU": "Avrupa Birliği",
+      "NATO": "NATO",
+      "UN": "Birleşmiş Milletler"
+    }
+  },
   "analysis": {
     "title": "Analiz",
     "intro": "Toplanan haber akışı üzerinden özet görünümler. Gösterge panelindeki filtreler burada da uygulanır. Ülkeye tıklayarak profiline, profilden ikili ilişki ekranına geçebilirsiniz.",

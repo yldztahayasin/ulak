@@ -67,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
     tt.add_argument("--workers", type=int, default=2, help="parallel model calls")
     tt.add_argument("--dry-run", action="store_true", help="only count")
     tt.add_argument("--undo", action="store_true", help="put the replaced titles back")
+    rl = sub.add_parser("relations", help="extract acts between states from event reports not done yet")
+    rl.add_argument("--limit", type=int, default=1000)
+    rl.add_argument("--pause", type=float, default=3.0, help="seconds between model calls")
+    rl.add_argument("--dry-run", action="store_true", help="only count")
     ov = sub.add_parser("osv5m", help="OSV-5M country hint model files (OPERATIONS.md §10)")
     ovs = ov.add_subparsers(dest="action", required=True)
     of = ovs.add_parser("fetch")
@@ -78,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         return _hide_irrelevant(args)
     if args.cmd == "titles":
         return _titles(args)
+    if args.cmd == "relations":
+        return _relations(args)
     if args.cmd == "osv5m":
         return _osv5m(args)
 
@@ -142,6 +148,17 @@ def _titles(args) -> int:
         else:
             print(json.dumps(titles.refresh(db, pipeline.chat_providers, args.limit, args.workers)))
             print(json.dumps({"waiting": titles.waiting(db)}))
+    return 0
+
+
+def _relations(args) -> int:
+    from app.db.session import get_sessionmaker
+    from app.services import pipeline, relations
+
+    with get_sessionmaker()() as db:
+        if not args.dry_run:
+            print(json.dumps(relations.refresh(db, pipeline.chat_providers, args.limit, args.pause)))
+        print(json.dumps({"waiting": relations.waiting(db)}))
     return 0
 
 

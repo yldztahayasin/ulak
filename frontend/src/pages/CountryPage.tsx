@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { EventRow } from "../features/events/EventList";
 import { BarList, IndicatorTable, ProvenanceNote, Stat } from "../features/analysis/parts";
+import { StateTopics } from "../features/analysis/StateTopics";
 import { useFilters } from "../shared/filters";
 import { categoryColor } from "../shared/geo";
 import { useCategories, useCountries, useCountryProfile } from "../shared/hooks";
@@ -104,6 +105,8 @@ export function CountryPage() {
         </div>
         <ProvenanceNote p={events.provenance} ignoresCountry />
       </Panel>
+
+      <StateTopics iso2={country.iso2} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title={t("analysis.partners")}>

@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased] — 2026-12-17
+### Added (ülkeler arası ilişki kaydı) — 2026-12-19
+- `document_relations` (migration `0023`, `0024`): haber başına "kim, kime/kiminle, ne yaptı" — tür, aşama, dayanak (olgu / resmî iddia / basın iddiası), iddia eden, sistem, haberdeki birebir alıntı ve kısa Türkçe cümle. Alıntısı haberde bulunmayan, yorum olan, eski arka plan bilgisi veren, koordinat içeren kayıt saklanmaz.
+- `GET /countries/{iso2}/acts[?partner=XX]`: aynı sistem/proje veya aynı türde yakın tarihli benzer olaylar tek konu sayılır (kural tabanlı, `domain/relations.py`). Ülke ve ülke çifti sayfasında "Ülkeler arası gelişmeler".
+- `ai-extract-relations` görevi (10 dk) ve `python -m app.cli relations [--dry-run|--limit N|--pause S]`; modelin günlük sınırının %80'inden sonra durur, kalan pay yeni haberlere kalır.
+
 ### Changed (Türkçe başlıklar) — 2026-12-19
 - Türkçe başlık ayrı bir adımda çevrilir (`app/ai/titles.py`, `title-v2`; özel ad yazım listesi, yarım İngilizce/eksik ad/uydurma sayı denetimi). Türkçe haberde özgün başlık kullanılır. Ölçüm: analizle birlikte yazılan 83 başlığın 34'ü anlamı bozuyordu; ayrı adım 44'te 2, kurallar düzeltilince 39'da 0 (tek değerlendirici).
 - Yalnız varsayılan sohbet modeli çevirir; ulaşılamazsa analizin başlığı kalır, `ai-translate-titles` görevi (10 dk) sonra yeniler. Her çeviri modelin günlük sınırından bir çağrı kullanır.

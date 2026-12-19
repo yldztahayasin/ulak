@@ -143,6 +143,7 @@ class ProcessedDocument(UUIDPk, Timestamps, Base):
     simhash: Mapped[int | None] = mapped_column(BigInteger, index=True)
     extraction: Mapped[dict | None] = mapped_column(JSONB)  # validated LLM output (Pydantic dump)
     model_version: Mapped[str | None] = mapped_column(String(120))
+    relations_version: Mapped[str | None] = mapped_column(String(40))  # NULL: acts between states not extracted yet
     status: Mapped[ProcessingStatus] = mapped_column(
         str_enum(ProcessingStatus, "processing_status"), default=ProcessingStatus.PENDING, server_default="pending"
     )
@@ -157,6 +158,33 @@ class ProcessedDocument(UUIDPk, Timestamps, Base):
     raw_document: Mapped[RawDocument] = relationship(lazy="joined")
 
     __table_args__ = (Index("ix_processed_documents_search_tsv", "search_tsv", postgresql_using="gin"),)
+
+
+class DocumentRelation(UUIDPk, Base):
+    """One act between two states as stated in one report (services/relations.py). Belongs to the report, not to the
+    event, so merging, splitting and hiding events need no change here."""
+
+    __tablename__ = "document_relations"
+    __table_args__ = (
+        UniqueConstraint("processed_document_id", "position", name="uq_document_relations_doc_position"),
+    )
+    processed_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("processed_documents.id", ondelete="CASCADE")
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    actor_a: Mapped[str] = mapped_column(String(8), index=True)  # ISO2, EU, NATO or UN; the acting side
+    actor_b: Mapped[str] = mapped_column(String(8), index=True)
+    relation_type: Mapped[str] = mapped_column(String(40))  # domain/relations.py TYPES
+    stage: Mapped[str] = mapped_column(String(40))  # STAGES
+    basis: Mapped[str] = mapped_column(String(20))  # fact | official_claim | media_report
+    claimed_by: Mapped[str | None] = mapped_column(String(200))
+    system: Mapped[str | None] = mapped_column(String(200))
+    summary_tr: Mapped[str | None] = mapped_column(Text)  # AI sentence; the quote is the evidence
+    quote: Mapped[str] = mapped_column(Text)  # verbatim part of processed_documents.clean_text
+    span_start: Mapped[int] = mapped_column(Integer)
+    span_end: Mapped[int] = mapped_column(Integer)
+    model_version: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Translation(UUIDPk, Base):

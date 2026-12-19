@@ -201,6 +201,8 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 - [ ] İlgi filtresi: yanlış elenen/geçenleri `evals/relevance/labels.jsonl`e ekleyip yeniden eğit; yeni dil eklenince ölç
 - [x] Filtreden önce oluşmuş ilgisiz olaylar gizlendi (puan < 0,2; geri alınabilir) (2026-12-19)
 - [x] Türkçe başlıklar ayrı çeviri adımında; mevcut başlıklar yenilendi (2026-12-19)
+- [x] Ülkeler arası ilişki kaydı ve konu gruplama (2026-12-19)
+- [ ] İlişki örüntüleri: geçmiş veri (SIPRI vb., önce kullanım koşulları), eğilim hesabı, analist onaylı değerlendirme notu
 - [ ] Türkçe özetlerin kalitesini ölç (hâlâ analizle birlikte yazılıyor)
 - [ ] Arapça kaynak eklenirse: ülke adları + konu terimleri (bitişik öneklerle)
 - [ ] Ülke önceliği: "en çok etkileşilen" listesini veri birikince gözden geçir

@@ -63,3 +63,11 @@ test("safety page: area layer and trip check from our own API (read only)", asyn
   await check.first().click();
   await expect(page.getByTestId("trip-windows")).toContainText("Son 7 gün");
 });
+
+test("country page shows what states did with each other", async ({ page }) => {
+  await login(page);
+  await page.goto("/countries/TR");
+  const box = page.getByTestId("state-topics");
+  await expect(box).toBeVisible();
+  await expect(box.locator("details, .text-slate-500").first()).toBeVisible();
+});

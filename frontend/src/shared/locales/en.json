@@ -234,6 +234,45 @@
     "admin2": "district",
     "point": "point (analyst-confirmed)"
   },
+  "acts": {
+    "title": "Acts between states",
+    "note": "What one state concretely did, decided or officially said towards another, according to the reports. Reports on the same matter are grouped. Extracted by AI; every line rests on a quote from the report and may be wrong. The number of reports does not measure importance.",
+    "waiting": "{{count}} reports not examined yet.",
+    "none": "No concrete acts recorded.",
+    "counts": "{{reports}} reports · {{sources}} sources",
+    "claimed": "claimed by: {{who}}",
+    "openEvent": "Event",
+    "source": "Source",
+    "showAll": "Show all ({{count}})",
+    "type": {
+      "agreement": "Agreement",
+      "joint_exercise": "Joint exercise",
+      "military_cooperation": "Military cooperation",
+      "arms_transfer": "Arms transfer",
+      "co_production": "Co-production",
+      "visit_or_talks": "Talks / visit",
+      "support": "Support",
+      "sanction_or_restriction": "Sanction / restriction",
+      "dispute": "Dispute",
+      "military_incident": "Military incident",
+      "mediation": "Mediation"
+    },
+    "stage": {
+      "proposed": "proposed",
+      "negotiating": "negotiating",
+      "signed_or_decided": "signed / decided",
+      "in_progress": "in progress",
+      "completed": "completed",
+      "ended_or_cancelled": "ended / cancelled",
+      "denied": "denied",
+      "statement_only": "statement only"
+    },
+    "org": {
+      "EU": "European Union",
+      "NATO": "NATO",
+      "UN": "United Nations"
+    }
+  },
   "analysis": {
     "title": "Analysis",
     "intro": "Summary views over the collected news stream. Dashboard filters apply here too. Click a country for its profile; from a profile you can open a country-pair view.",

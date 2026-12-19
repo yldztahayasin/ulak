@@ -34,6 +34,8 @@ celery_app.conf.update(
         "geo-geocode-pending": {"task": "stratos.geo.geocode_pending", "schedule": 600.0},
         # Turkish titles that could not be translated when the event was created (model unreachable).
         "ai-translate-titles": {"task": "stratos.ai.translate_titles", "schedule": 600.0},
+        # Acts between states ("who did what with whom"), one model call per event report.
+        "ai-extract-relations": {"task": "stratos.ai.extract_relations", "schedule": 600.0},
         # Phase 5: events not yet matched (backfill / safety net); new events are matched inline by the pipeline.
         "ai-match-backfill": {"task": "stratos.ai.match_backfill", "schedule": 600.0},
         # Phase 7: World Bank WDI indicators. Daily, so a robots.txt outage (= disallow) heals fast.

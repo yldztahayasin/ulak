@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { EventRow } from "../features/events/EventList";
 import { BarList, IndicatorTable, ProvenanceNote, Stat } from "../features/analysis/parts";
+import { StateTopics } from "../features/analysis/StateTopics";
 import { categoryColor } from "../shared/geo";
 import { useCategories, useCountryPair } from "../shared/hooks";
 import { useLocalized } from "../shared/i18n";
@@ -79,6 +80,8 @@ export function RelationPage() {
         </div>
         <ProvenanceNote p={shared.provenance} ignoresCountry />
       </Panel>
+
+      <StateTopics iso2={A.iso2} partner={B.iso2} />
 
       <Panel title={t("analysis.ind.compare")}>
         <IndicatorTable

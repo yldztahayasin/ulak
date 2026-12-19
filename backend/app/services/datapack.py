@@ -63,6 +63,7 @@ TABLES: tuple[str, ...] = (
     "raw_documents",
     "processed_documents",
     "translations",
+    "document_relations",
     "document_chunks",
     "events",
     "event_embeddings",
@@ -85,6 +86,7 @@ NATURAL_KEYS: dict[str, tuple[str, ...]] = {
     "raw_documents": ("url_normalized",),
     "processed_documents": ("raw_document_id",),
     "translations": ("processed_document_id", "field", "target_language"),
+    "document_relations": ("processed_document_id", "position"),
     "document_chunks": ("processed_document_id", "chunk_index"),
     "event_sources": ("event_id", "processed_document_id"),
 }

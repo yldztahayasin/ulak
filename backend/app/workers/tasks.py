@@ -181,6 +181,14 @@ def translate_titles(batch_size: int = 20) -> dict:
         return titles.refresh(db, pipeline.chat_providers, batch_size)
 
 
+@celery_app.task(name="stratos.ai.extract_relations")
+def extract_relations(batch_size: int = 15) -> dict:
+    from app.services import pipeline, relations
+
+    with get_sessionmaker()() as db:
+        return relations.refresh(db, pipeline.chat_providers, batch_size)
+
+
 @celery_app.task(name="stratos.ai.match_backfill")
 def match_backfill(batch_size: int = 50) -> dict:
     """Match/assess events that have not been through Phase 5 matching yet (e.g. created before it existed).

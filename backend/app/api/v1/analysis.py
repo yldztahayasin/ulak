@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from app.api.deps import DbSession, require_permission
 from app.api.v1.events import EventFilters
 from app.domain.enums import SourceStatus, VerificationStatus
+from app.domain.relations import ORGANIZATIONS
 from app.models import (
     Category,
     Country,
@@ -27,6 +28,7 @@ from app.models import (
 )
 from app.schemas.events import EventListItem
 from app.services import indicators
+from app.services import relations as relations_service
 
 router = APIRouter(tags=["analysis"])
 Reader = Annotated[User, Depends(require_permission("events:read"))]
@@ -133,6 +135,21 @@ def country_profile(iso2: str, db: DbSession, user: Reader, filters: Annotated[E
         "indicators": _indicators(c),
         "events": stats,
     }
+
+
+@router.get("/countries/{iso2}/acts")
+def country_acts(
+    iso2: str, db: DbSession, user: Reader, partner: str | None = None, include_demo: bool = False
+) -> dict:
+    """What the country did with others according to the reports, one entry per matter. partner: ISO2, EU, NATO, UN."""
+    c = _country_or_404(db, iso2)
+    other = partner.upper() if partner else None
+    if other and other not in ORGANIZATIONS:
+        other = _country_or_404(db, other).iso2
+    if other == c.iso2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two different countries are required")
+    out = relations_service.topics(db, c.iso2, other, include_demo)
+    return {**out, "provenance": provenance(db, out["acts"], include_demo, basis="document_relations")}
 
 
 @router.get("/relations/{a}/{b}")

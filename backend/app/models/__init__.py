@@ -36,6 +36,7 @@ from app.models.identity import (
 from app.models.media_geo import AnalystImage, MediaGeoAnalysis
 from app.models.sources import (
     DocumentImage,
+    DocumentRelation,
     DocumentVideo,
     ProcessedDocument,
     RawDocument,
@@ -85,6 +86,7 @@ __all__ = [
     "SourceFetchLog",
     "Subcategory",
     "SystemSetting",
+    "DocumentRelation",
     "Translation",
     "User",
     "UserPreference",

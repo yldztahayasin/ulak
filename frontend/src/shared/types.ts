@@ -256,6 +256,42 @@ export interface CountryPair {
   note: string;
 }
 
+export interface StateAct {
+  id: string;
+  a: string;
+  b: string;
+  type: string;
+  stage: string;
+  basis: "fact" | "official_claim" | "media_report";
+  claimed_by: string | null;
+  system: string | null;
+  summary_tr: string | null;
+  quote: string;
+  date: string | null;
+  event_id: string;
+  title: string;
+  title_tr: string | null;
+  title_en: string | null;
+  url: string | null;
+  source: string | null;
+}
+
+export interface StateTopics {
+  topics: {
+    partner: string;
+    types: string[];
+    systems: string[];
+    reports: number;
+    events: number;
+    sources: number;
+    first: string | null;
+    last: string | null;
+    acts: StateAct[];
+  }[];
+  acts: number;
+  reports_waiting: number;
+}
+
 export interface Overview {
   category_verification: { category_id: number | null; category: string | null; verification_status: VerificationStatus; events: number }[];
   sources: { source_id: string; name: string; parent_agency: string | null; is_primary: boolean; events: number; as_independent: number }[];

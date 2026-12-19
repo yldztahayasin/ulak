@@ -17,6 +17,7 @@ import type {
   CountryAgg,
   CountryPair,
   CountryProfile,
+  StateTopics,
   EventDetail,
   EventListItem,
   EventVerification,
@@ -270,6 +271,13 @@ export function useCountryPair(a: string, b: string) {
         { params: toParams(f) },
       ),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useStateTopics(iso2: string, partner?: string) {
+  return useQuery({
+    queryKey: ["state-topics", iso2, partner ?? null],
+    queryFn: () => api<StateTopics>(`/countries/${encodeURIComponent(iso2)}/acts`, { params: partner ? { partner } : {} }),
   });
 }
 
