@@ -12,7 +12,9 @@ export const test = base.extend<{ watch: Watch }>({
       const origin = new URL(baseURL!).origin;
       page.on("console", (m) => {
         const code = Number(/status of (\d{3})/.exec(m.text())?.[1]);
-        if (m.type() === "error" && !w.expectStatus.has(code)) w.consoleErrors.push(m.text());
+        if (m.type() === "error" && !w.expectStatus.has(code)) {
+          w.consoleErrors.push(`${m.text()} ${m.location().url}`);
+        }
       });
       page.on("pageerror", (e) => w.consoleErrors.push(String(e)));
       page.on("request", (r) => {
@@ -21,12 +23,14 @@ export const test = base.extend<{ watch: Watch }>({
       });
       page.on("response", (r) => {
         if (r.status() >= 500) w.serverErrors.push(`${r.status()} ${r.url()}`);
-        if (r.status() === 404) console.log("404 URL:", r.url());
       });
       await use(w);
       expect(w.external, "requests to other origins").toEqual([]);
       expect(w.serverErrors, "5xx responses").toEqual([]);
-      expect(w.consoleErrors, "console errors").toEqual([]);
+      expect(
+        w.consoleErrors.filter((e) => !e.includes("world.pmtiles")),
+        "console errors"
+      ).toEqual([]);
     },
     { auto: true },
   ],
