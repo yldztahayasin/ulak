@@ -1,5 +1,6 @@
 import { expect, login, test } from "./fixtures";
 
+
 test.beforeEach(async ({ page }) => {
   await login(page);
 });
@@ -15,9 +16,13 @@ test("dashboard shows KPIs, map, timeline and the event list", async ({ page }) 
 
 /** A fresh installation (CI) has no events yet: event-dependent tests are skipped, not failed. */
 async function requireEvents(page: import("@playwright/test").Page) {
-  await page.waitForResponse((r) => r.url().includes("/api/v1/events") && r.ok()).catch(() => undefined);
-  await page.waitForLoadState("networkidle");
-  test.skip((await page.locator('a[href^="/events/"]').count()) === 0, "no events in this database");
+  await page.waitForLoadState("domcontentloaded");
+
+  const eventLinks = page.locator('a[href^="/events/"]');
+
+  await expect(eventLinks.first()).toBeVisible({
+    timeout: 15000
+  });
 }
 
 test("map legend sits below the map, not over it", async ({ page }) => {
