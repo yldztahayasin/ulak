@@ -36,7 +36,10 @@ SECOND = (
 def _process(db, src, body, url, x=None, embedder=fake_embedder):
     raw = _raw(db, src, body=body, url=url)
     out = pipeline.process_document(
-        db, raw.id, providers_factory=_factory((x or _x()).model_dump_json()), embedder=embedder
+        db,
+        raw.id,
+        providers_factory=_factory((x or _x()).model_dump_json(), title_tr="Türkiye ve İtalya anlaşma imzaladı"),
+        embedder=embedder,
     )
     return out
 
@@ -180,7 +183,10 @@ def test_manual_merge_refuses_demo_real_mix(db, client, admin_headers):
     real = _process(db, a, TEXT, "https://m.test/1")
     raw = _raw(db, a, origin=DataOrigin.DEMO, url="https://m.test/demo")
     demo = pipeline.process_document(
-        db, raw.id, providers_factory=_factory(_x().model_dump_json()), embedder=fake_embedder
+        db,
+        raw.id,
+        providers_factory=_factory(_x().model_dump_json(), title_tr="Türkiye ve İtalya anlaşma imzaladı"),
+        embedder=fake_embedder,
     )
     assert demo.event_id != real.event_id
     r = client.post(

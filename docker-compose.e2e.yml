@@ -1,0 +1,176 @@
+
+name: stratos-e2e
+
+# ============================================================
+# STRATOS ISOLATED E2E STACK
+# ============================================================
+# This override requires Docker Compose v2.24.4 or newer.
+#
+# Use together with:
+#   docker-compose.yml
+#
+# Never use this configuration for the live stack.
+# ============================================================
+
+services:
+
+  # ==========================================================
+  # POSTGRESQL
+  # ==========================================================
+
+  db:
+    environment:
+      POSTGRES_USER: stratos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?E2E database password required}
+      POSTGRES_DB: stratos_e2e
+
+    ports: !override
+      - "127.0.0.1:55532:5432"
+
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -p 5432 -U stratos -d stratos_e2e
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+    restart: "no"
+
+  # ==========================================================
+  # REDIS
+  # ==========================================================
+
+  redis:
+    ports: !override
+      - "127.0.0.1:56479:6379"
+
+    volumes: !override
+      - redisdata:/data
+
+    restart: "no"
+
+  # ==========================================================
+  # BACKEND API
+  # ==========================================================
+
+  api:
+
+    env_file: !override
+      - .env.e2e
+
+    environment:
+      STRATOS_ENV: test
+      STRATOS_MODE: offline
+
+      POSTGRES_USER: stratos
+      POSTGRES_DB: stratos_e2e
+
+      DATABASE_URL: postgresql+psycopg://stratos:${POSTGRES_PASSWORD:?E2E database password required}@db:5432/stratos_e2e
+
+      REDIS_URL: redis://redis:6379/0
+
+      CORS_ORIGINS: http://127.0.0.1:8190
+
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    extra_hosts: !reset []
+
+    ports: !override
+      - "127.0.0.1:8110:8000"
+
+    volumes: !override
+      - e2e_datapacks:/datapacks
+      - e2e_histdata:/histdata:ro
+      - e2e_geodata:/geodata
+      - mediadata:/data/media
+      - e2e_geomodels:/geomodels
+
+    networks: !override
+      - default
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status==200 else 1)"
+
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+    restart: "no"
+
+  # ==========================================================
+  # FRONTEND
+  # ==========================================================
+
+  frontend:
+
+    ports: !override
+      - "127.0.0.1:8190:80"
+
+    volumes: !override
+      - ./basemap:/srv/basemap:ro
+
+    restart: "no"
+
+  # ==========================================================
+  # SERVICES DISABLED BY DEFAULT IN E2E
+  # ==========================================================
+
+  backup:
+    profiles: !override
+      - disabled-e2e
+
+  worker:
+    profiles: !override
+      - disabled-e2e
+
+  worker-ai:
+    profiles: !override
+      - disabled-e2e
+
+  beat:
+    profiles: !override
+      - disabled-e2e
+
+  osv5m:
+    profiles: !override
+      - disabled-e2e
+
+  prometheus:
+    profiles: !override
+      - disabled-e2e
+
+  grafana:
+    profiles: !override
+      - disabled-e2e
+
+  ollama:
+    profiles: !override
+      - disabled-e2e
+
+# ============================================================
+# ISOLATED E2E VOLUMES
+# ============================================================
+
+volumes:
+
+  e2e_datapacks:
+
+  e2e_histdata:
+
+  e2e_geodata:
+
+  e2e_geomodels:

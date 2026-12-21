@@ -1,3 +1,4 @@
+
 name: ci
 
 on:
@@ -13,6 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  # ==========================================================
+  # BACKEND
+  # ==========================================================
+
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -20,151 +26,344 @@ jobs:
     services:
       redis:
         image: redis:7-alpine
-        ports: ["56379:6379"]
+        ports:
+          - "56379:6379"
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Database (PostgreSQL 16 + PostGIS + pgvector)
         run: |
+          set -euo pipefail
+
           docker build -t stratos-db:ci infra/db
-          docker run -d --name db -p 55432:5432 \
+
+          docker run -d \
+            --name db \
+            -p 127.0.0.1:55432:5432 \
             -e POSTGRES_USER=stratos \
             -e POSTGRES_PASSWORD=ci-only \
             -e POSTGRES_DB=stratos \
             stratos-db:ci
 
           for i in $(seq 1 60); do
-            docker exec db pg_isready -U stratos -d stratos && break
+            if docker exec db pg_isready \
+              -h 127.0.0.1 \
+              -p 5432 \
+              -U stratos \
+              -d stratos; then
+              break
+            fi
             sleep 2
           done
 
-          docker exec db pg_isready -U stratos -d stratos
-          if [ "$(docker exec db psql -U stratos -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='stratos_test'")" != "1" ]; then
-            docker exec db psql -U stratos -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE stratos_test"
+          docker exec db pg_isready \
+            -h 127.0.0.1 \
+            -p 5432 \
+            -U stratos \
+            -d stratos
+
+          if [ "$(docker exec db psql \
+            -U stratos \
+            -d postgres \
+            -tAc "SELECT 1 FROM pg_database WHERE datname='stratos_test'")" != "1" ]; then
+
+            docker exec db psql \
+              -U stratos \
+              -d postgres \
+              -v ON_ERROR_STOP=1 \
+              -c "CREATE DATABASE stratos_test OWNER stratos"
+
           else
             echo "Database stratos_test already exists."
           fi
 
-      - uses: actions/setup-python@v5
+          docker exec db psql \
+            -U stratos \
+            -d stratos_test \
+            -v ON_ERROR_STOP=1 \
+            -c "SELECT current_database();"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
 
       - name: Install backend dependencies
-        run: pip install -r backend/requirements-dev.txt
+        run: |
+          python -m pip install \
+            -r backend/requirements-dev.txt
 
-      - name: Lint
+      - name: Ruff lint
         working-directory: backend
         run: |
           ruff check app tests
+
+      - name: Ruff format check
+        working-directory: backend
+        run: |
           ruff format --check app tests
 
-      - name: Tests
+      - name: Backend tests
         working-directory: backend
         env:
-          DATABASE_URL: postgresql+psycopg://stratos:ci-only@localhost:55432/stratos
-          TEST_DATABASE_URL: postgresql+psycopg://stratos:ci-only@localhost:55432/stratos_test
-          REDIS_URL: redis://localhost:56379/0
+          DATABASE_URL: postgresql+psycopg://stratos:ci-only@127.0.0.1:55432/stratos_test
+          TEST_DATABASE_URL: postgresql+psycopg://stratos:ci-only@127.0.0.1:55432/stratos_test
+          REDIS_URL: redis://127.0.0.1:56379/0
           STRATOS_ENV: test
-        run: pytest -q
+          STRATOS_MODE: online
+          MEDIA_EMBEDS_ENABLED: "true"
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import os
+
+          from sqlalchemy import create_engine, text
+          from sqlalchemy.engine import make_url
+
+          url = os.environ["TEST_DATABASE_URL"]
+          parsed = make_url(url)
+
+          if (
+              parsed.drivername != "postgresql+psycopg"
+              or parsed.host != "127.0.0.1"
+              or parsed.port != 55432
+              or parsed.database != "stratos_test"
+              or parsed.query
+              or os.environ["DATABASE_URL"] != url
+          ):
+              raise RuntimeError("Unsafe CI test database configuration")
+
+          engine = create_engine(url)
+
+          try:
+              with engine.connect() as conn:
+                  actual = conn.execute(
+                      text("SELECT current_database()")
+                  ).scalar_one()
+
+                  if actual != "stratos_test":
+                      raise RuntimeError("Unexpected test database")
+
+              print("CI database isolation: OK")
+          finally:
+              engine.dispose()
+          PY
+
+          python -m pytest -q --tb=short -rs
+
+      - name: Print database logs
+        if: failure()
+        run: |
+          docker logs --tail 200 db || true
+
+      - name: Cleanup backend database
+        if: always()
+        run: |
+          docker rm -f db || true
+
+
+  # ==========================================================
+  # FRONTEND
+  # ==========================================================
 
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Frontend tests
+      - name: Install frontend dependencies
         working-directory: frontend
         run: |
           npm ci
+
+      - name: TypeScript typecheck
+        working-directory: frontend
+        run: |
           npm run typecheck
+
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: |
           npm test
+
+      - name: Frontend production build
+        working-directory: frontend
+        run: |
           npm run build
 
+
+  # ==========================================================
+  # ISOLATED E2E
+  # ==========================================================
+
   e2e:
-    needs: [backend, frontend]
+    needs:
+      - backend
+      - frontend
+
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+
+    env:
+      CI: "true"
+      PYTHONUNBUFFERED: "1"
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - name: Configure temporary offline CI environment
+      # ------------------------------------------------------
+      # Python
+      # ------------------------------------------------------
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install backend test dependencies
         run: |
-          cp .env.example .env
+          python -m pip install \
+            -r backend/requirements-dev.txt
 
-          rnd() {
-            python3 -c "import secrets;print(secrets.token_urlsafe(32))"
-          }
+      # ------------------------------------------------------
+      # Node.js
+      # ------------------------------------------------------
 
-          PG=$(rnd)
-
-          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$PG|" .env
-          sed -i "s|change-me-dev-only|$PG|g" .env
-          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(rnd)|" .env
-          sed -i "s|^BOOTSTRAP_ADMIN_PASSWORD=.*|BOOTSTRAP_ADMIN_PASSWORD=$(rnd)|" .env
-          sed -i "s|^STRATOS_MODE=.*|STRATOS_MODE=offline|" .env
-
-      - name: Start stack
-        env:
-          COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
-        run: |
-          docker compose up -d --build db redis api frontend
-
-          for i in $(seq 1 90); do
-            curl -fsS http://127.0.0.1:8010/api/v1/health && break
-            sleep 2
-          done
-
-          curl -fsS http://127.0.0.1:8010/api/v1/health
-
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: E2E (Playwright, bundled Chromium)
+      - name: Install frontend dependencies
         working-directory: frontend
-        env:
-          CI: "1"
-          E2E_CHANNEL: chromium
         run: |
           npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: |
           npx playwright install --with-deps chromium
-          npm run e2e
+
+      - name: Install Playwright FFmpeg
+        working-directory: frontend
+        run: |
+          npx playwright install ffmpeg
+
+      # ------------------------------------------------------
+      # Docker validation
+      # ------------------------------------------------------
+
+      - name: Check Docker environment
+        run: |
+          docker version
+          docker compose version
+
+      - name: Validate required E2E files
+        run: |
+          set -euo pipefail
+
+          test -f docker-compose.yml
+          test -f docker-compose.e2e.yml
+          test -f .env.example
+          test -f scripts/e2e_stack.py
+          test -f backend/tests/e2e_seed.py
+          test -f frontend/playwright.config.ts
+
+          echo "Required E2E files are available."
+
+      - name: Check optional basemap assets
+        run: |
+          if [ -f basemap/world.pmtiles ]; then
+            echo "Optional basemap is available."
+          else
+            echo "::notice::Optional basemap is not installed. The basemap-specific E2E test may be skipped."
+          fi
+
+      # ------------------------------------------------------
+      # E2E execution
+      # ------------------------------------------------------
+
+      - name: Start isolated stack and run E2E tests
+        run: |
+          python scripts/e2e_stack.py --reset
+
+      # ------------------------------------------------------
+      # Performance tests
+      # ------------------------------------------------------
 
       - name: Performance budgets
         run: |
-          python3 backend/perf/bench.py \
-            --base http://127.0.0.1:8010/api/v1 \
+          python backend/perf/bench.py \
+            --base http://127.0.0.1:8110/api/v1 \
             --budget-scale 2
 
-      - name: Print service logs
+      # ------------------------------------------------------
+      # Diagnostics
+      # ------------------------------------------------------
+
+      - name: Print E2E service status
+        if: always()
+        run: |
+          if [ -f .env.e2e ]; then
+            STRATOS_ENV_FILE=.env.e2e \
+            docker compose \
+              -p stratos-e2e \
+              --env-file .env.e2e \
+              -f docker-compose.yml \
+              -f docker-compose.e2e.yml \
+              ps
+          fi
+
+      - name: Print E2E service logs
         if: failure()
-        run: docker compose logs --tail 200 api frontend
+        run: |
+          if [ -f .env.e2e ]; then
+            STRATOS_ENV_FILE=.env.e2e \
+            docker compose \
+              -p stratos-e2e \
+              --env-file .env.e2e \
+              -f docker-compose.yml \
+              -f docker-compose.e2e.yml \
+              logs --tail 200 db redis api frontend
+          fi
+
+      # ------------------------------------------------------
+      # Test reports
+      # ------------------------------------------------------
 
       - name: Upload E2E report
         if: always()
@@ -175,34 +374,72 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-      - name: Cleanup
+      - name: Upload E2E test results
         if: always()
-        run: docker compose down -v
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: frontend/e2e-results
+          retention-days: 7
+          if-no-files-found: warn
+
+      # ------------------------------------------------------
+      # Cleanup
+      # ------------------------------------------------------
+
+      - name: Cleanup isolated E2E stack
+        if: always()
+        run: |
+          if [ -f .env.e2e ]; then
+            STRATOS_ENV_FILE=.env.e2e \
+            docker compose \
+              -p stratos-e2e \
+              --env-file .env.e2e \
+              -f docker-compose.yml \
+              -f docker-compose.e2e.yml \
+              down --volumes --remove-orphans
+          fi
+
+          rm -f frontend/.e2e-fixtures.json
+          rm -f .env.e2e
+
+
+  # ==========================================================
+  # SECURITY AUDIT
+  # ==========================================================
 
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Install Python security audit tool
+        run: |
+          python -m pip install pip-audit
+
       - name: Python security audit
         run: |
-          pip install pip-audit
           pip-audit -r backend/requirements.txt
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: NPM security audit
         working-directory: frontend
-        run: npm audit --audit-level=high
+        run: |
+          npm audit --audit-level=high

@@ -2,11 +2,16 @@
 
     .venv\\Scripts\\python -m tests.e2e_seed --database-url postgresql+psycopg://...:55532/stratos_e2e --out fx.json
 
-Runs the real AI pipeline with the scripted (fake) LLM used by the integration tests, so events,
-evidence, candidates and contradictions have exactly the structure production creates. Sources use
-the reserved `.test` domain. Like the integration-test database, this database holds test fixtures
-only and is never mixed with live data: the script refuses any database whose name does not end in
-`_e2e`. Each run adds a fresh scenario set (run id suffix) and writes the ids the tests need to --out.
+Runs the real AI pipeline with the scripted (fake) LLM used by the integration tests,
+so events, evidence, candidates and contradictions have exactly the structure
+production creates.
+
+Sources use the reserved `.test` domain. This database holds test fixtures only
+and is never mixed with live data.
+
+The script accepts only the local stratos_e2e database on port 55532.
+Each run adds a fresh scenario set (run id suffix) and writes the IDs
+the tests need to --out.
 """
 
 from __future__ import annotations
@@ -15,9 +20,12 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import secrets
 import sys
+import tempfile
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PIL import Image
@@ -45,7 +53,7 @@ from tests.unit.test_ai_unit import _x
 
 
 class _Basis:
-    """Orthogonal embedding directions: scenarios (and earlier runs) never look similar to each other."""
+    """Orthogonal embedding directions within a single seed run."""
 
     def __init__(self):
         self.free = list(range(0, 1022, 2))
@@ -71,9 +79,11 @@ class _Dates:
     def __init__(self, used: set[tuple[int, int]]):
         # months already used by earlier runs are skipped, so scenarios of different runs never match
         self.slots = [(y, m) for y in range(1950, 2025) for m in range(1, 13) if (y, m) not in used]
-        secrets.SystemRandom().shuffle(self.slots)
+        self.slots.reverse()
 
     def take(self):
+        if not self.slots:
+            raise RuntimeError("Historical fixture slots exhausted; reset the isolated E2E stack.")
         year, month = self.slots.pop()
 
         def text(body: str, day: int) -> str:
@@ -171,14 +181,19 @@ def seed(db: Session, run: str) -> dict:
                 EventRelationship.to_event_id.in_([e1.event_id, e2.event_id]),
             )
         )
+        if rel is None or e1.event_id == e2.event_id:
+            raise RuntimeError(f"Candidate fixture was not created: {decision}")
         out[f"candidate_{decision}"] = {"id": rel, "event_a": str(e1.event_id), "event_b": str(e2.event_id)}
 
     # 4) a viewer account (permission checks) with a one-off password
     pw = secrets.token_urlsafe(16)
+    viewer_role = db.scalar(select(Role).where(Role.name == "viewer"))
+    if viewer_role is None:
+        raise RuntimeError("Viewer role missing; initialize the E2E database first.")
     viewer = User(
         email=f"viewer-{run}@e2e.test",
         password_hash=hash_password(pw),
-        roles=[db.scalar(select(Role).where(Role.name == "viewer"))],
+        roles=[viewer_role],
     )
     db.add(viewer)
     out["viewer"] = {"email": viewer.email, "password": pw}
@@ -262,6 +277,35 @@ def seed(db: Session, run: str) -> dict:
     )
     a.country_hints = [{"country_iso2": "IT", "score": 0.41}]  # as the OSV-5M service would add
     out["shadow_event_id"] = str(c1.event_id)
+    # 6) Recent synthetic event for time-filtered dashboard and graph reads.
+    today = datetime.now(UTC).date()
+    stamp = f"{today.day} {MONTHS[today.month - 1]} {today.year}"
+    recent_source = _source(db, f"e2e_recent_{run}", primary=True)
+    recent = _process(
+        db,
+        recent_source,
+        TEXT.replace("15 December 2026", stamp),
+        f"https://recent-{run}.test/1",
+        x=_x(
+            event_date={
+                "year": today.year,
+                "month": today.month,
+                "day": today.day,
+                "evidence": f"in Rome on {stamp}",
+            }
+        ),
+        embedder=basis.embedder(1.0),
+    )
+    out["dashboard_event_id"] = str(recent.event_id)
+    db.flush()
+    for key in ("split_event_id", "contradiction_event_id", "shadow_event_id", "dashboard_event_id"):
+        event_id = uuid.UUID(out[key])
+        if db.get(Event, event_id) is None:
+            raise RuntimeError(f"Missing seeded event: {key}")
+        if db.scalar(select(EventSource.event_id).where(EventSource.event_id == event_id).limit(1)) is None:
+            raise RuntimeError(f"Missing event source: {key}")
+    if out["contradiction_id"] is None:
+        raise RuntimeError("Contradiction fixture was not created.")
     out["events_total"] = len(db.scalars(select(Event.id)).all())
     return out
 
@@ -271,15 +315,33 @@ def main() -> int:
     ap.add_argument("--database-url", required=True)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    name = make_url(args.database_url).database or ""
-    if not name.endswith("_e2e"):
-        print(f"refusing: database {name!r} is not an E2E database (*_e2e)", file=sys.stderr)
+    url = make_url(args.database_url)
+    if (
+        url.drivername != "postgresql+psycopg"
+        or url.database != "stratos_e2e"
+        or url.host not in {"localhost", "127.0.0.1"}
+        or url.port != 55532
+        or url.query
+    ):
+        print("Refusing database outside the isolated E2E endpoint.", file=sys.stderr)
         return 2
     run = secrets.token_hex(3)
-    with Session(create_engine(args.database_url)) as db:
-        data = seed(db, run)
-        db.commit()
-    args.out.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    engine = create_engine(url)
+    try:
+        with Session(engine) as db:
+            data = seed(db, run)
+            db.commit()
+    finally:
+        engine.dispose()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    # Atomic replacement; fixture contains temporary viewer credentials.
+    fd, temporary = tempfile.mkstemp(dir=args.out.parent, prefix=".e2e-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+        os.replace(temporary, args.out)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
     print(json.dumps({k: v for k, v in data.items() if k != "viewer"}, indent=2))
     return 0
 

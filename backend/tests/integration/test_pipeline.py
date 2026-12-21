@@ -60,10 +60,14 @@ def _raw(db, src, title="Türkiye and Italy sign deal", body=TEXT, origin=DataOr
     return r
 
 
-def _factory(*outputs):
+def _factory(*outputs, title_tr=None):
     def f(db):
         row = db.scalar(select(AIModel).where(AIModel.name == "ollama-chat-default"))
-        return [(row, ScriptedProvider(list(outputs), model=row.model))]
+        responses = list(outputs)
+        if title_tr is not None:
+            response = json.dumps({"title_tr": title_tr}, ensure_ascii=False)
+            responses.extend([response, response])
+        return [(row, ScriptedProvider(responses, model=row.model))]
 
     return f
 
@@ -75,7 +79,10 @@ def fake_embedder(db, texts):
 def test_relevant_document_creates_traceable_event(db, src):
     raw = _raw(db, src)
     out = pipeline.process_document(
-        db, raw.id, providers_factory=_factory("{bad json", _x().model_dump_json()), embedder=fake_embedder
+        db,
+        raw.id,
+        providers_factory=_factory("{bad json", _x().model_dump_json(), title_tr="Türkiye ve İtalya anlaşma imzaladı"),
+        embedder=fake_embedder,
     )
     assert out.status == ProcessingStatus.PROCESSED and out.event_id
     ev = db.get(Event, out.event_id)
@@ -94,7 +101,11 @@ def test_relevant_document_creates_traceable_event(db, src):
     assert [loc.name for loc in locs] == ["Rome"] and locs[0].geom is None
 
     logs = db.scalars(select(AIProcessingLog).where(AIProcessingLog.processed_document_id == pd.id)).all()
-    assert [entry.status for entry in logs] == ["invalid_json", "ok"]
+    extraction_logs = sorted((entry for entry in logs if entry.task != "title"), key=lambda entry: entry.attempt)
+    title_logs = sorted((entry for entry in logs if entry.task == "title"), key=lambda entry: entry.attempt)
+    assert [entry.status for entry in extraction_logs] == ["invalid_json", "ok"]
+    assert [entry.status for entry in title_logs] == ["ok"]
+    assert ev.title_tr == "Türkiye ve İtalya anlaşma imzaladı"
     assert db.get(EventEmbedding, ev.id) is not None
     assert db.scalars(select(Translation).where(Translation.processed_document_id == pd.id)).all()
     assert raw.status == ProcessingStatus.PROCESSED

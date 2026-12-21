@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 /**
  * Write flows. Run ONLY against the separate E2E stack (py -3.12 scripts/e2e_stack.py), never the
- * live one: skipped unless E2E_WRITE=1 and seeded fixtures exist, and refused on the live UI port.
+ * live one: disabled unless E2E_WRITE=1; enabled runs require valid fixtures and the isolated UI origin.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { expect, login, test } from "./fixtures";
@@ -18,13 +18,42 @@ type Fx = {
   safety_place: string;
 };
 
-const enabled = process.env.E2E_WRITE === "1" && !!process.env.E2E_FIXTURES && existsSync(process.env.E2E_FIXTURES);
-const fx: Fx = enabled ? JSON.parse(readFileSync(process.env.E2E_FIXTURES!, "utf-8")) : ({} as Fx);
+const enabled = process.env.E2E_WRITE === "1";
+
+function loadFixtures(): Fx {
+  const path = process.env.E2E_FIXTURES;
+  if (!path || !existsSync(path)) {
+    throw new Error("E2E_WRITE=1 requires an existing E2E_FIXTURES file.");
+  }
+  const data = JSON.parse(readFileSync(path, "utf-8")) as Fx;
+  const nonempty = (value: unknown): value is string =>
+    typeof value === "string" && value.trim().length > 0;
+  if (!data || typeof data !== "object") throw new Error("Invalid E2E fixture object.");
+  for (const key of ["run", "split_event_id", "contradiction_event_id", "shadow_event_id", "safety_area", "safety_place"] as const) {
+    if (!nonempty(data[key])) throw new Error(`Invalid E2E fixture: ${key}`);
+  }
+  for (const key of ["candidate_accept", "candidate_reject"] as const) {
+    const candidate = data[key];
+    if (!candidate || !Number.isInteger(candidate.id) || !nonempty(candidate.event_a) || !nonempty(candidate.event_b)) {
+      throw new Error(`Invalid E2E fixture: ${key}`);
+    }
+  }
+  if (!nonempty(data.viewer?.email) || !nonempty(data.viewer?.password)) {
+    throw new Error("Invalid E2E viewer fixture.");
+  }
+  return data;
+}
+
+const fx: Fx = enabled ? loadFixtures() : ({} as Fx);
 
 test.describe("write flows (E2E stack only)", () => {
   test.skip(!enabled, "write flows run only on the E2E stack (scripts/e2e_stack.py)");
+  // Mutations are not automatically reversible; retry only after reseeding the stack.
+  test.describe.configure({ mode: "default", retries: 0 });
   test.beforeAll(({ baseURL }) => {
-    if (new URL(baseURL!).port === "8090") throw new Error("refusing to run write tests against the live stack");
+    if (!baseURL || new URL(baseURL).origin !== "http://127.0.0.1:8190") {
+      throw new Error("Write tests require the isolated E2E UI at http://127.0.0.1:8190.");
+    }
   });
 
   test("upload a document, see it queued; duplicates and unsupported files are refused", async ({ page, watch }) => {
@@ -61,7 +90,9 @@ test.describe("write flows (E2E stack only)", () => {
     const created = page.waitForResponse((r) => r.url().endsWith("/api/v1/reports") && r.request().method() === "POST");
     await page.getByRole("button", { name: "Rapor oluştur" }).click();
     expect((await created).status()).toBe(201);
-    await page.waitForLoadState("networkidle"); // list refetched; newest report first
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: /^\s*json\s*$/i }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^\s*pdf\s*$/i }).first()).toBeVisible();
 
     const [json] = await Promise.all([
       page.waitForEvent("download"),
@@ -87,6 +118,17 @@ test.describe("write flows (E2E stack only)", () => {
     await expect(item.getByRole("button", { name: "Aboneliği kapat" })).toBeVisible();
     await item.getByRole("button", { name: "Sil" }).click();
     await expect(page.getByRole("button", { name })).toHaveCount(0);
+  });
+
+  test("viewer cannot upload or review", async ({ page }) => {
+    await login(page, fx.viewer);
+    await expect(page.getByRole("link", { name: "Belgeler" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Kuyruk", exact: true })).toHaveCount(0);
+    await page.goto("/queue");
+    await expect(page.getByText("Bu sayfa yalnız yöneticilere açıktır.")).toBeVisible();
+    await page.goto("/verification");
+    await page.getByRole("button", { name: "Aday eşleşmeler" }).click();
+    await expect(page.getByText("İşlem için inceleme yetkisi gerekir.").first()).toBeVisible();
   });
 
   for (const decision of ["accept", "reject"] as const) {
@@ -122,22 +164,37 @@ test.describe("write flows (E2E stack only)", () => {
     await expect(img).toBeVisible();
     expect(await img.getAttribute("src")).toMatch(/^blob:/); // fetched same-origin, never the publisher's URL
     await expect(page.locator("figcaption")).toContainText("hakları yayımcıya aittir");
-    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
   });
 
-  test("image location suggestions: reviewers may ask, viewers only read", async ({ browser, page }) => {
+  test("image location suggestions: reviewers may ask, viewers only read", async ({ browser, page, baseURL, watch }) => {
     await login(page);
     await page.goto(`/events/${fx.split_event_id}`);
     const panel = page.getByTestId("media-geo");
     await expect(panel).toContainText("Konum yalnız siz bir öneriyi onaylayınca eklenir"); // nothing is placed without approval
     await expect(panel.getByRole("button", { name: "Konum önerisi al" }).first()).toBeVisible();
-    const ctx = await browser.newContext();
-    const viewer = await ctx.newPage();
-    await login(viewer, fx.viewer);
-    await viewer.goto(`/events/${fx.split_event_id}`);
-    await expect(viewer.getByTestId("media-geo")).toBeVisible();
-    await expect(viewer.getByRole("button", { name: "Konum önerisi al" })).toHaveCount(0);
-    await ctx.close();
+    const ctx = await browser.newContext({ baseURL, locale: "tr-TR" });
+    try {
+      const viewer = await ctx.newPage();
+      viewer.on("pageerror", (error) => watch.consoleErrors.push(String(error)));
+      viewer.on("request", (request) => {
+        const url = request.url();
+        if (!url.startsWith("data:") && !url.startsWith("blob:") && new URL(url).origin !== new URL(baseURL!).origin) watch.external.push(url);
+      });
+      viewer.on("response", (response) => {
+        if (response.status() >= 500) watch.serverErrors.push(`${response.status()} ${response.url()}`);
+      });
+      viewer.on("console", (message) => {
+        const code = Number(/status of (\d{3})/.exec(message.text())?.[1]);
+        if (message.type() === "error" && !watch.expectStatus.has(code)) watch.consoleErrors.push(`${message.text()} ${message.location().url}`);
+      });
+      await login(viewer, fx.viewer);
+      await viewer.goto(`/events/${fx.split_event_id}`);
+      await expect(viewer.getByTestId("media-geo")).toBeVisible();
+      await expect(viewer.getByRole("button", { name: "Konum önerisi al" })).toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
   });
 
   test("shadow check: verdicts for suggested places, no coordinates", async ({ page }) => {
@@ -253,18 +310,7 @@ test.describe("write flows (E2E stack only)", () => {
     await expect(group.getByRole("button", { name: "Japonya ülkesini çıkar" })).toHaveCount(0);
   });
 
-  test("viewer cannot upload or review", async ({ page }) => {
-    await login(page, fx.viewer);
-    await expect(page.getByRole("link", { name: "Belgeler" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Kuyruk", exact: true })).toHaveCount(0);
-    await page.goto("/queue");
-    await expect(page.getByText("Bu sayfa yalnız yöneticilere açıktır.")).toBeVisible();
-    await page.goto("/verification");
-    await page.getByRole("button", { name: "Aday eşleşmeler" }).click();
-    await expect(page.getByText("İşlem için inceleme yetkisi gerekir.").first()).toBeVisible();
-  });
-
-  test("admin creates a user; the user signs in and changes their own password", async ({ browser, page }) => {
+  test("admin creates a user; the user signs in and changes their own password", async ({ browser, page, baseURL, watch }) => {
     const email = `analyst-${fx.run}-${Date.now()}@e2e.test`;
     const first = `first passphrase ${fx.run} ${Date.now()}`;
     const second = `second passphrase ${fx.run} ${Date.now()}`;
@@ -279,19 +325,34 @@ test.describe("write flows (E2E stack only)", () => {
     await expect(row.getByLabel(`${email} analyst`)).toBeChecked();
     await expect(row.getByLabel(`${email} viewer`)).toBeChecked();
 
-    const ctx = await browser.newContext();
-    const other = await ctx.newPage();
-    await login(other, { email, password: first });
-    await expect(other.getByRole("link", { name: "Belgeler" })).toBeVisible(); // analyst may upload
-    await expect(other.getByRole("link", { name: "Kullanıcılar" })).toHaveCount(0);
-    await other.getByRole("link", { name: email }).click();
-    await other.getByLabel("Mevcut parola").fill(first);
-    await other.getByLabel("Yeni parola", { exact: true }).fill(second);
-    await other.getByLabel("Yeni parola (tekrar)").fill(second);
-    await other.getByRole("button", { name: "Parolayı değiştir" }).click();
-    await expect(other.locator('input[type="password"]').first()).toBeVisible(); // signed out
-    await login(other, { email, password: second });
-    await ctx.close();
+    const ctx = await browser.newContext({ baseURL, locale: "tr-TR" });
+    try {
+      const other = await ctx.newPage();
+      other.on("pageerror", (error) => watch.consoleErrors.push(String(error)));
+      other.on("request", (request) => {
+        const url = request.url();
+        if (!url.startsWith("data:") && !url.startsWith("blob:") && new URL(url).origin !== new URL(baseURL!).origin) watch.external.push(url);
+      });
+      other.on("response", (response) => {
+        if (response.status() >= 500) watch.serverErrors.push(`${response.status()} ${response.url()}`);
+      });
+      other.on("console", (message) => {
+        const code = Number(/status of (\d{3})/.exec(message.text())?.[1]);
+        if (message.type() === "error" && !watch.expectStatus.has(code)) watch.consoleErrors.push(`${message.text()} ${message.location().url}`);
+      });
+      await login(other, { email, password: first });
+      await expect(other.getByRole("link", { name: "Belgeler" })).toBeVisible(); // analyst may upload
+      await expect(other.getByRole("link", { name: "Kullanıcılar" })).toHaveCount(0);
+      await other.getByRole("link", { name: email }).click();
+      await other.getByLabel("Mevcut parola").fill(first);
+      await other.getByLabel("Yeni parola", { exact: true }).fill(second);
+      await other.getByLabel("Yeni parola (tekrar)").fill(second);
+      await other.getByRole("button", { name: "Parolayı değiştir" }).click();
+      await expect(other.locator('input[type="password"]').first()).toBeVisible(); // signed out
+      await login(other, { email, password: second });
+    } finally {
+      await ctx.close();
+    }
 
     // admin disables the account; the row shows it
     await row.getByRole("button", { name: "Devre dışı bırak" }).click();

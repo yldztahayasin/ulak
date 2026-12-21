@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, login, test } from "./fixtures";
 
 // ============================================================
@@ -364,6 +365,18 @@ test("safety page: area layer and trip check from our own API (read only)", asyn
   await expect(searchInput).toBeVisible();
   await expect(searchInput).toBeEnabled();
 
+  const isolated = process.env.E2E_WRITE === "1";
+  let place = "Ankara";
+  if (isolated) {
+    const path = process.env.E2E_FIXTURES;
+    if (!path) throw new Error("E2E_FIXTURES is required in isolated mode.");
+    const fixture = JSON.parse(readFileSync(path, "utf-8"));
+    if (typeof fixture.safety_place !== "string" || !fixture.safety_place.trim()) {
+      throw new Error("Missing safety_place in E2E fixtures.");
+    }
+    place = fixture.safety_place;
+  }
+
   const [searched] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -372,7 +385,7 @@ test("safety page: area layer and trip check from our own API (read only)", asyn
         )
     ),
 
-    searchInput.fill("Ankara"),
+    searchInput.fill(place),
   ]);
 
   expect(searched.ok()).toBeTruthy();
@@ -390,10 +403,14 @@ test("safety page: area layer and trip check from our own API (read only)", asyn
     }
   );
 
-  test.skip(
-    (await check.count()) === 0,
-    "no gazetteer loaded in this database"
-  );
+  if (!isolated) {
+    test.skip(
+      (await check.count()) === 0,
+      "no gazetteer loaded in this database"
+    );
+  } else {
+    await expect(searchResults).toContainText(place);
+  }
 
   await expect(check.first()).toBeVisible();
   await expect(check.first()).toBeEnabled();

@@ -1,11 +1,19 @@
-"""Separate, throw-away Haberci stack for write-flow E2E tests (never the live stack).
+"""Isolated STRATOS stack for read/write E2E tests.
 
-    py -3.12 scripts/e2e_stack.py            # up + seed + all E2E tests (read + write)
-    py -3.12 scripts/e2e_stack.py --stop     # stop the E2E containers (data volume kept)
+Windows:
+    py -3.12 scripts/e2e_stack.py
 
-Compose project `stratos-e2e`: own containers, own volumes, own ports (UI 8190, API 8110,
-DB 55532, Redis 56479), STRATOS_MODE=offline (no crawling), database `stratos_e2e`, own random
-secrets in `.env.e2e` (created once, git-ignored). Fixtures come from backend/tests/e2e_seed.py.
+Linux / GitHub Actions:
+    python scripts/e2e_stack.py
+
+Options:
+    --stop       Stop E2E containers.
+    --reset      Remove E2E containers and volumes before testing.
+    --no-tests   Start and seed the stack without running Playwright.
+    --cleanup    Remove E2E containers and volumes after execution.
+
+Playwright arguments:
+    python scripts/e2e_stack.py -- --workers=1
 """
 
 from __future__ import annotations
@@ -18,112 +26,807 @@ import subprocess
 import sys
 import time
 import urllib.request
+
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
 
 ROOT = Path(__file__).resolve().parents[1]
-ENV = ROOT / ".env.e2e"
-PROJECT = "stratos-e2e"
-PORTS = {"DB_HOST_PORT": "55532", "REDIS_HOST_PORT": "56479", "API_HOST_PORT": "8110", "UI_HOST_PORT": "8190"}
-SERVICES = ["db", "redis", "api", "frontend"]
 
+ENV = ROOT / ".env.e2e"
+
+PROJECT = "stratos-e2e"
+COMPOSE_FILES = (ROOT / "docker-compose.yml", ROOT / "docker-compose.e2e.yml")
+
+DATABASE_NAME = "stratos_e2e"
+
+PORTS = {
+    "DB_HOST_PORT": "55532",
+    "REDIS_HOST_PORT": "56479",
+    "API_HOST_PORT": "8110",
+    "UI_HOST_PORT": "8190",
+}
+
+SERVICES = [
+    "db",
+    "redis",
+    "api",
+    "frontend",
+]
+
+BASE_URL = (
+    f"http://127.0.0.1:{PORTS['UI_HOST_PORT']}"
+)
+
+FIXTURES = (
+    ROOT / "frontend" / ".e2e-fixtures.json"
+)
+
+REQUIRED_FIXTURES = {
+    "run",
+    "split_event_id",
+    "contradiction_event_id",
+    "shadow_event_id",
+    "candidate_accept",
+    "candidate_reject",
+    "viewer",
+    "safety_area",
+    "safety_place",
+}
+
+
+# ============================================================
+# ENVIRONMENT MANAGEMENT
+# ============================================================
 
 def env_values() -> dict[str, str]:
-    out = {}
-    for line in ENV.read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, v = line.split("=", 1)
-            out[k.strip()] = v.split("#", 1)[0].strip()
-    return out
+    values: dict[str, str] = {}
+
+    for line in ENV.read_text(
+        encoding="utf-8"
+    ).splitlines():
+
+        line = line.strip()
+
+        if not line or line.startswith("#"):
+            continue
+
+        if "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+
+        value = value.strip()
+
+        if (
+            len(value) >= 2
+            and value[0] == value[-1]
+            and value[0] in {"'", '"'}
+        ):
+            value = value[1:-1]
+        else:
+            value = value.split(" #", 1)[0].strip()
+
+        values[key.strip()] = value
+
+    return values
 
 
 def ensure_env() -> None:
+
     if ENV.exists():
         return
-    pg = secrets.token_urlsafe(24)
+
+    template = ROOT / ".env.example"
+
+    if not template.exists():
+        raise RuntimeError(
+            ".env.example was not found."
+        )
+
+    pg_password = secrets.token_urlsafe(24)
+
     overrides = {
         "STRATOS_ENV": "test",
         "STRATOS_MODE": "offline",
-        "POSTGRES_DB": "stratos_e2e",
-        "POSTGRES_PASSWORD": pg,
-        "DATABASE_URL": f"postgresql+psycopg://stratos:{pg}@localhost:{PORTS['DB_HOST_PORT']}/stratos_e2e",
+
+        "POSTGRES_DB": DATABASE_NAME,
+        "POSTGRES_USER": "stratos",
+
+        "POSTGRES_PASSWORD": pg_password,
+
+        "DATABASE_URL": (
+            "postgresql+psycopg://"
+            f"stratos:{pg_password}"
+            f"@localhost:{PORTS['DB_HOST_PORT']}"
+            f"/{DATABASE_NAME}"
+        ),
+
         "TEST_DATABASE_URL": "",
-        "REDIS_URL": f"redis://localhost:{PORTS['REDIS_HOST_PORT']}/0",
+
+        "REDIS_URL": (
+            f"redis://localhost:"
+            f"{PORTS['REDIS_HOST_PORT']}/0"
+        ),
+
         "JWT_SECRET": secrets.token_urlsafe(48),
+
         "BOOTSTRAP_ADMIN_EMAIL": "admin@e2e.test",
-        "BOOTSTRAP_ADMIN_PASSWORD": secrets.token_urlsafe(18),
-        "CORS_ORIGINS": "http://127.0.0.1:8190",
+
+        "BOOTSTRAP_ADMIN_PASSWORD": (
+            secrets.token_urlsafe(18)
+        ),
+
+        "CORS_ORIGINS": BASE_URL,
+
         **PORTS,
     }
-    lines = ["# E2E stack only (scripts/e2e_stack.py). Generated; never use for the live stack."]
-    seen = set()
-    for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
-        key = line.split("=", 1)[0].strip() if "=" in line and not line.startswith("#") else None
+
+    lines = [
+        "# Isolated E2E environment.",
+        "# Generated by scripts/e2e_stack.py.",
+        "# Never use this file for the live stack.",
+    ]
+
+    seen: set[str] = set()
+
+    for line in template.read_text(
+        encoding="utf-8"
+    ).splitlines():
+
+        key = None
+
+        if "=" in line and not line.lstrip().startswith("#"):
+            key = line.split("=", 1)[0].strip()
+
         if key in overrides:
-            lines.append(f"{key}={overrides[key]}")
+            lines.append(
+                f"{key}={overrides[key]}"
+            )
+
             seen.add(key)
+
         else:
             lines.append(line)
-    lines += [f"{k}={v}" for k, v in overrides.items() if k not in seen]
-    ENV.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"created {ENV.name}")
+
+    lines.extend(
+        f"{key}={value}"
+        for key, value in overrides.items()
+        if key not in seen
+    )
+
+    ENV.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+    if os.name != "nt":
+        ENV.chmod(0o600)
+
+    print(f"[E2E] Created {ENV.name}")
 
 
-def compose(*args: str) -> None:
-    env = {**os.environ, "STRATOS_ENV_FILE": ENV.name}
-    subprocess.run(["docker", "compose", "-p", PROJECT, "--env-file", str(ENV), *args], cwd=ROOT, env=env, check=True)
+# ============================================================
+# ISOLATION VALIDATION
+# ============================================================
+
+def validate_environment(
+    values: dict[str, str],
+) -> None:
+
+    expected = {
+        "STRATOS_ENV": "test",
+        "STRATOS_MODE": "offline",
+        "POSTGRES_DB": DATABASE_NAME,
+        "POSTGRES_USER": "stratos",
+        **PORTS,
+    }
+
+    for key, expected_value in expected.items():
+
+        actual = values.get(key)
+
+        if actual != expected_value:
+            raise RuntimeError(
+                f"Unsafe E2E configuration: "
+                f"{key} must be {expected_value}"
+            )
+
+    database_url = urlsplit(
+        values.get("DATABASE_URL", "")
+    )
+
+    if (
+        database_url.scheme != "postgresql+psycopg"
+        or database_url.hostname not in {
+            "localhost",
+            "127.0.0.1",
+        }
+        or database_url.port
+        != int(PORTS["DB_HOST_PORT"])
+        or database_url.path != f"/{DATABASE_NAME}"
+        or database_url.username != "stratos"
+        or unquote(database_url.password or "") != values.get("POSTGRES_PASSWORD")
+        or database_url.query
+        or database_url.fragment
+    ):
+        raise RuntimeError(
+            "Refusing to use a non-E2E database."
+        )
+
+    redis_url = urlsplit(
+        values.get("REDIS_URL", "")
+    )
+
+    if (
+        redis_url.scheme != "redis"
+        or redis_url.hostname not in {
+            "localhost",
+            "127.0.0.1",
+        }
+        or redis_url.port
+        != int(PORTS["REDIS_HOST_PORT"])
+        or redis_url.path != "/0"
+        or redis_url.query
+        or redis_url.fragment
+    ):
+        raise RuntimeError(
+            "Refusing to use a non-E2E Redis instance."
+        )
+
+    if values.get("TEST_DATABASE_URL"):
+        raise RuntimeError(
+            "Unexpected TEST_DATABASE_URL in E2E environment."
+        )
+
+    for key in (
+        "POSTGRES_PASSWORD",
+        "JWT_SECRET",
+        "BOOTSTRAP_ADMIN_EMAIL",
+        "BOOTSTRAP_ADMIN_PASSWORD",
+    ):
+        if not values.get(key):
+            raise RuntimeError(
+                f"Missing E2E configuration: {key}"
+            )
+
+    print("[E2E] Environment isolation validated.")
 
 
-def wait_healthy(url: str, timeout: int = 180) -> None:
-    end = time.time() + timeout
-    while time.time() < end:
+# ============================================================
+# DOCKER COMPOSE
+# ============================================================
+
+def compose(
+    *args: str,
+    check: bool = True,
+) -> subprocess.CompletedProcess:
+
+    values = env_values()
+
+    validate_environment(values)
+
+    for path in COMPOSE_FILES:
+        if not path.is_file():
+            raise RuntimeError(f"Missing Compose file: {path.name}")
+
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_")},
+        **{k: v for k, v in values.items() if not k.startswith("COMPOSE_")},
+        "STRATOS_ENV_FILE": ENV.name,
+        "COMPOSE_PROJECT_NAME": PROJECT,
+    }
+
+    command = [
+        "docker",
+        "compose",
+        "-p",
+        PROJECT,
+        "--env-file",
+        str(ENV),
+        "-f", str(COMPOSE_FILES[0]),
+        "-f", str(COMPOSE_FILES[1]),
+        *args,
+    ]
+
+    if args and args[0] in {"up", "down", "stop"}:
+        resolved = subprocess.run(
+            command[: -len(args)] + ["config", "--format", "json"],
+            cwd=ROOT, env=env, check=True, capture_output=True, text=True,
+        )
+        config = json.loads(resolved.stdout)
+        if config.get("name") != PROJECT:
+            raise RuntimeError("Unexpected Compose project.")
+        for key, volume in config.get("volumes", {}).items():
+            if volume.get("external") or volume.get("name") != f"{PROJECT}_{key}":
+                raise RuntimeError("Unsafe Compose volume configuration.")
+        services = config["services"]
+        for service, port_key, target in (("db", "DB_HOST_PORT", 5432), ("redis", "REDIS_HOST_PORT", 6379), ("api", "API_HOST_PORT", 8000), ("frontend", "UI_HOST_PORT", 80)):
+            ports = services[service].get("ports", [])
+            if len(ports) != 1 or str(ports[0].get("published")) != PORTS[port_key] or ports[0].get("host_ip") != "127.0.0.1" or int(ports[0].get("target", 0)) != target:
+                raise RuntimeError(f"Unsafe port mapping: {service}")
+        api_env = services["api"].get("environment", {})
+        expected_db = f"postgresql+psycopg://stratos:{values['POSTGRES_PASSWORD']}@db:5432/{DATABASE_NAME}"
+        if api_env.get("DATABASE_URL") != expected_db or api_env.get("STRATOS_MODE") != "offline" or api_env.get("STRATOS_ENV") != "test":
+            raise RuntimeError("Unsafe API environment.")
+        for service in ("db", "redis", "api"):
+            if any(v.get("type") == "bind" for v in services[service].get("volumes", [])):
+                raise RuntimeError(f"Unexpected host bind mount: {service}")
+
+    return subprocess.run(
+        command,
+        cwd=ROOT,
+        env=env,
+        check=check,
+    )
+
+
+def show_logs() -> None:
+
+    print("[E2E] Collecting service logs...")
+
+    compose(
+        "ps",
+        check=False,
+    )
+
+    compose(
+        "logs",
+        "--tail",
+        "100",
+        *SERVICES,
+        check=False,
+    )
+
+
+# ============================================================
+# HEALTH CHECK
+# ============================================================
+
+def wait_healthy(
+    url: str,
+    timeout: int = 180,
+) -> None:
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    deadline = time.monotonic() + timeout
+
+    print("[E2E] Waiting for API health...")
+
+    while time.monotonic() < deadline:
+
         try:
-            with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 - fixed local URL
-                if r.status == 200:
+
+            with opener.open(
+                url,
+                timeout=3,
+            ) as response:
+
+                if response.status == 200:
+
+                    print("[E2E] API is healthy.")
+
                     return
+
         except OSError:
             pass
+
         time.sleep(2)
-    sys.exit(f"E2E stack not healthy: {url}")
+
+    show_logs()
+
+    raise RuntimeError(
+        f"E2E stack not healthy: {url}"
+    )
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--stop", action="store_true")
-    ap.add_argument("--no-tests", action="store_true")
-    ap.add_argument("playwright_args", nargs="*")
-    args = ap.parse_args()
-    ensure_env()
-    if args.stop:
-        compose("stop")
-        return 0
-    compose("up", "-d", "--build", *SERVICES)
-    wait_healthy(f"http://127.0.0.1:{PORTS['UI_HOST_PORT']}/api/v1/health")
-    v = env_values()
-    fixtures = ROOT / "frontend" / ".e2e-fixtures.json"  # not in e2e-results: Playwright empties that
-    fixtures.parent.mkdir(parents=True, exist_ok=True)
-    py = ROOT / "backend" / ".venv" / "Scripts" / "python.exe"
-    if not py.exists():
-        py = Path(sys.executable)
+# ============================================================
+# PYTHON INTERPRETER
+# ============================================================
+
+def find_python() -> str:
+
+    candidates = [
+        ROOT
+        / "backend"
+        / ".venv"
+        / "Scripts"
+        / "python.exe",
+
+        ROOT
+        / "backend"
+        / ".venv"
+        / "bin"
+        / "python",
+
+        ROOT
+        / ".venv"
+        / "Scripts"
+        / "python.exe",
+
+        ROOT
+        / ".venv"
+        / "bin"
+        / "python",
+    ]
+
+    for candidate in candidates:
+
+        if candidate.is_file():
+            return str(candidate)
+
+    return sys.executable
+
+
+# ============================================================
+# FIXTURE VALIDATION
+# ============================================================
+
+def validate_fixtures() -> None:
+
+    if not FIXTURES.is_file():
+
+        raise RuntimeError(
+            "E2E fixture JSON was not generated."
+        )
+
+    data = json.loads(
+        FIXTURES.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    if not isinstance(data, dict):
+
+        raise RuntimeError(
+            "Invalid E2E fixture format."
+        )
+
+    missing = REQUIRED_FIXTURES - data.keys()
+
+    if missing:
+
+        raise RuntimeError(
+            "Missing E2E fixture fields: "
+            + ", ".join(sorted(missing))
+        )
+
+    string_fields = {
+        "run",
+        "split_event_id",
+        "contradiction_event_id",
+        "shadow_event_id",
+        "safety_area",
+        "safety_place",
+    }
+
+    for key in string_fields:
+
+        if (
+            not isinstance(data[key], str)
+            or not data[key].strip()
+        ):
+
+            raise RuntimeError(
+                f"Invalid fixture field: {key}"
+            )
+
+    viewer = data["viewer"]
+
+    if (
+        not isinstance(viewer, dict)
+        or not viewer.get("email")
+        or not viewer.get("password")
+    ):
+
+        raise RuntimeError(
+            "Viewer credentials are missing."
+        )
+
+    for key in (
+        "candidate_accept",
+        "candidate_reject",
+    ):
+
+        candidate = data[key]
+
+        if (
+            not isinstance(candidate, dict)
+            or not isinstance(candidate.get("id"), int)
+            or not candidate.get("event_a")
+            or not candidate.get("event_b")
+        ):
+
+            raise RuntimeError(
+                f"Invalid candidate fixture: {key}"
+            )
+
+    if os.name != "nt":
+        FIXTURES.chmod(0o600)
+
+    print("[E2E] Fixture JSON validated.")
+
+
+# ============================================================
+# DATABASE SEEDING
+# ============================================================
+
+def seed_database(
+    values: dict[str, str],
+) -> None:
+
+    validate_environment(values)
+
+    FIXTURES.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    FIXTURES.unlink(missing_ok=True)
+
+    python = find_python()
+
+    print("[E2E] Preparing test database...")
+
+    seed_env = {
+        **os.environ,
+        **values,
+    }
+
     subprocess.run(
-        [str(py), "-m", "tests.e2e_seed", "--database-url", v["DATABASE_URL"], "--out", str(fixtures)],
+        [
+            python,
+            "-m",
+            "tests.e2e_seed",
+            "--database-url",
+            values["DATABASE_URL"],
+            "--out",
+            str(FIXTURES),
+        ],
         cwd=ROOT / "backend",
+        env=seed_env,
         check=True,
     )
-    if args.no_tests:
-        return 0
+
+    validate_fixtures()
+
+    print("[E2E] Test database prepared.")
+
+
+# ============================================================
+# PLAYWRIGHT EXECUTION
+# ============================================================
+
+def run_playwright(
+    values: dict[str, str],
+    playwright_args: list[str],
+) -> int:
+
+    validate_environment(values)
+
+    validate_fixtures()
+
     env = {
         **os.environ,
-        "E2E_BASE_URL": f"http://127.0.0.1:{PORTS['UI_HOST_PORT']}",
-        "E2E_EMAIL": v["BOOTSTRAP_ADMIN_EMAIL"],
-        "E2E_PASSWORD": v["BOOTSTRAP_ADMIN_PASSWORD"],
+
+        "E2E_BASE_URL": BASE_URL,
+
+
+        "E2E_EMAIL": (
+            values["BOOTSTRAP_ADMIN_EMAIL"]
+        ),
+
+        "E2E_PASSWORD": (
+            values["BOOTSTRAP_ADMIN_PASSWORD"]
+        ),
+
         "E2E_WRITE": "1",
-        "E2E_FIXTURES": str(fixtures),
+
+        "E2E_FIXTURES": str(FIXTURES),
     }
-    npx = "npx.cmd" if os.name == "nt" else "npx"
-    r = subprocess.run([npx, "playwright", "test", *args.playwright_args], cwd=ROOT / "frontend", env=env)
-    print(json.dumps({"stack": f"http://127.0.0.1:{PORTS['UI_HOST_PORT']}", "exit": r.returncode}))
-    return r.returncode
+
+    if os.environ.get("CI", "").lower() in {"1", "true"}:
+        env.pop("E2E_CHANNEL", None)
+
+    npx = (
+        "npx.cmd"
+        if os.name == "nt"
+        else "npx"
+    )
+
+    print("[E2E] Running Playwright tests...")
+
+    result = subprocess.run(
+        [
+            npx,
+            "playwright",
+            "test",
+            *playwright_args,
+        ],
+        cwd=ROOT / "frontend",
+        env=env,
+        check=False,
+    )
+
+    print(
+        json.dumps(
+            {
+                "stack": BASE_URL,
+                "project": PROJECT,
+                "exit": result.returncode,
+            }
+        )
+    )
+
+    return result.returncode
+
+
+# ============================================================
+# CLEANUP
+# ============================================================
+
+def cleanup_stack() -> None:
+
+    print("[E2E] Removing isolated test stack...")
+
+    compose(
+        "down",
+        "--volumes",
+        "--remove-orphans",
+    )
+
+    FIXTURES.unlink(missing_ok=True)
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+def main() -> int:
+
+    parser = argparse.ArgumentParser(
+        description="Isolated STRATOS E2E test stack."
+    )
+
+    parser.add_argument(
+        "--stop",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--no-tests",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--cleanup",
+        action="store_true",
+    )
+
+    args, playwright_args = (
+        parser.parse_known_args()
+    )
+
+    if playwright_args[:1] == ["--"]:
+        playwright_args = playwright_args[1:]
+
+    if args.stop and (
+        args.reset
+        or args.no_tests
+        or args.cleanup
+        or playwright_args
+    ):
+        parser.error(
+            "--stop must be used on its own."
+        )
+
+    if args.no_tests and args.cleanup:
+        parser.error(
+            "--no-tests cannot be combined with --cleanup."
+        )
+
+    ensure_env()
+
+    values = env_values()
+
+    validate_environment(values)
+
+    if args.stop:
+
+        compose("stop")
+
+        return 0
+
+    exit_code = 1
+
+    try:
+
+        if args.reset:
+
+            cleanup_stack()
+        else:
+            print("[E2E] Reusing existing volumes; use --reset for a fresh test database.")
+
+        print("[E2E] Starting isolated stack...")
+
+        compose(
+            "up",
+            "-d",
+            "--build",
+            *SERVICES,
+        )
+
+        wait_healthy(
+            f"{BASE_URL}/api/v1/health"
+        )
+
+        seed_database(values)
+
+        if args.no_tests:
+
+            print("[E2E] Stack is ready.")
+
+            exit_code = 0
+
+        else:
+
+            exit_code = run_playwright(
+                values,
+                playwright_args,
+            )
+
+    except (
+        RuntimeError,
+        ValueError,
+        OSError,
+        subprocess.CalledProcessError,
+    ) as error:
+
+        print(
+            f"[E2E] Execution failed: "
+            f"{type(error).__name__}",
+            file=sys.stderr,
+        )
+
+        exit_code = 1
+
+    finally:
+
+        if args.cleanup:
+
+            try:
+
+                cleanup_stack()
+
+            except (
+                RuntimeError,
+                OSError,
+                subprocess.CalledProcessError,
+            ):
+
+                print(
+                    "[E2E] Cleanup failed.",
+                    file=sys.stderr,
+                )
+
+                exit_code = 1
+
+    return exit_code
 
 
 if __name__ == "__main__":
+
     sys.exit(main())
