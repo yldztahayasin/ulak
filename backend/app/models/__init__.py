@@ -34,6 +34,7 @@ from app.models.identity import (
     WatchZoneHit,
 )
 from app.models.media_geo import AnalystImage, MediaGeoAnalysis
+from app.models.satellite import SatelliteSearch
 from app.models.sources import (
     CountryAssessment,
     DocumentImage,
@@ -62,6 +63,7 @@ __all__ = [
     "GeoAdminArea",
     "MediaGeoAnalysis",
     "AnalystImage",
+    "SatelliteSearch",
     "GeoAdminAreaName",
     "GeoPlace",
     "GeoPlaceName",

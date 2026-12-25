@@ -38,6 +38,22 @@ test("map legend sits below the map, not over it", async ({ page }) => {
     .toBeGreaterThanOrEqual(-1);
 });
 
+test("map layers start uncluttered, are remembered, and the map goes fullscreen", async ({ page }) => {
+  const layers = page.getByTestId("map-layers");
+  await expect(layers.getByLabel("Ülke bağlantıları")).not.toBeChecked();
+  await expect(layers.getByLabel("Ülke baloncukları")).not.toBeChecked();
+  await layers.getByLabel("Ülke bağlantıları").check();
+  await page.reload();
+  await expect(page.getByTestId("map-layers").getByLabel("Ülke bağlantıları")).toBeChecked();
+  await page.getByTestId("map-layers").getByLabel("Ülke bağlantıları").uncheck(); // leave the browser state as found
+
+  await page.getByRole("button", { name: /Tam ekran/ }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(page.getByTestId("map-legend")).toBeVisible();
+  await page.getByRole("button", { name: /Tam ekrandan çık/ }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});
+
 test("breaking ticker scrolls the latest events and links to them", async ({ page }) => {
   await requireEvents(page);
   // reduced motion: the band stands still (scrolls by hand), so the link is stable to click

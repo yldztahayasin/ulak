@@ -1,6 +1,23 @@
 # Changelog
 - Görsel konum önerilerinde içerik elemesi kaldırıldı: askerî birlik/teçhizat/atış/tesis görünen fotoğraflar artık reddedilmiyor; adaylar üretiliyor ve GPS noktası tam koordinat adayı olarak saklanıyor. `screen()` her zaman kabul eder, `facility_cap` kullanılmıyor. Prompt `media-geo-v5`.
 ## [Unreleased] — 2026-12-17
+### Fixed (görsel yükleme sınırı) — 2026-12-21
+- Sayfada 20 MB yazdığı hâlde 2 MB üstü görseller reddediliyordu ("Request Entity Too Large"). Görselden Konum ve olay sayfası yüklemelerinde sınır nginx, API ve işleme adımında 20 MB / 100 megapiksel oldu; diğer uçlar 2 MB kaldı. 40 megapikselden büyük fotoğraflarda kamera GPS'i artık okunuyor. Telefonların çok kareli JPEG'i (MPO) kabul ediliyor; ilk kare kullanılır.
+
+### Added (uydu görüntüsünden konum) — 2026-12-21
+- "Görselden Konum" sayfasında "Uydu görüntüsü olarak ara": (a) şehir yazılır, görüntü o yerin 10 km çevresindeki son bulutsuz Sentinel-2 görüntüsünde aranır; (b) bütün dünyada, EarthLoc 2021 arşivinde (yalnız uzaydan geniş görünümler). Sonuç nokta değil alandır; görüntü haritaya serilir. Üst üste oturmayan görüntüde "bulunamadı" yazar.
+- Yüklemede "Normal fotoğraf / Uydu görüntüsü" seçilir (`kind`); uydu görüntüsünde görsel model çalışmaz. Yanlış seçim sonuçtaki sekmeden düzeltilir.
+- Yeni isteğe bağlı iç servis `satloc` (`infra/satloc`, profil `satloc`), `satellite_searches` tablosu (migration `0029`), `GET /image-geo/places`, `POST /image-geo/{id}/satellite`. Yalnız yükleyen görür, olaya konum yazmaz, günlük 20 hakka dahildir. Kurulum: OPERATIONS.md §13. `SATLOC_URL` boşsa sayfada görünmez.
+
+### Added ("Görselden Konum" sayfası) — 2026-12-21
+- `/image-geo`: olaydan bağımsız görsel yükleme; kamera GPS'i hemen (MGRS + enlem/boylam), şehir önerileri görsel modelden, ayrı küçük harita. Yalnız `events:review`; herkes yalnız kendi yüklemesini görür. Kişi başı 24 saatte 20 analiz; olaya bağlanmayan görsel 7 gün sonra silinir (`stratos.system.purge_image_geo`, saatlik).
+- `GET|POST /image-geo`, `GET /image-geo/{id}/image`, `POST /image-geo/{id}/retry|attach`, `DELETE /image-geo/{id}`. Haritaya yalnız olaya bağlanıp olay sayfasında onaylanınca düşer. Migration `0028`: `analyst_images.event_id` ve `media_geo_analyses.event_id` isteğe bağlı.
+
+### Added (görsel konum önerilerinde şehir noktası) — 2026-12-21
+- Dayanağı "görünen yazı" ya da "tanınan yer" olan şehir önerilerinde gazetteer noktası enlem/boylam olarak gösterilir (`gazetteer.city_point`); fotoğrafın çekildiği yer değildir. Doğrulanmamış / yalnız başlık önerilerinde, il/ilçede gösterilmez.
+- Kamera GPS'i olan görsellerde tam çekim noktası (enlem/boylam, 6 ondalık) onaydan önce inceleme yetkisi olanlara gösterilir (`gazetteer.camera_point`); izleyicilere gösterilmez. Çatışma gecikmesi bu iki alana uygulanmaz; onaylanan konumun haritada sunumunda sürer. GPS'i olmayan görselde çekim noktası bilinemez, tahmin edilmez.
+- Noktası olan önerilerde il/ilçe yerine MGRS yazılır (`shared/mgrs.ts`; çekim noktası 10 m, şehir noktası 1 km), yanında enlem/boylam. Noktası olmayanlarda il/ilçe kalır.
+
 ### Added (otomatik konum önerisi, kapalı) — 2026-12-19
 - `stratos.ai.media_geo_auto` yazıldı; zamanlaması GPU desteği gelene kadar yorum satırında (`app/workers/celery_app.py`). Haritaya eklemek için onay zorunlu; içerik elemesi yok, işaretler yalnız kaydedilir.
 

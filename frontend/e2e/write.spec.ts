@@ -229,6 +229,106 @@ test.describe("write flows (E2E stack only)", () => {
     await expect(item.locator("img")).toHaveAttribute("src", /^blob:/);
   });
 
+  test("image location page: a 12 MB image passes the proxy and the API", async ({ page }) => {
+    await login(page);
+    await page.goto("/image-geo");
+    const png = readFileSync(new URL("./fixtures-upload.png", import.meta.url));
+    const buffer = Buffer.concat([png, Buffer.alloc(12_000_000)]); // bytes after the end of a PNG are ignored
+    await page.getByLabel("Görsel dosyası").setInputFiles({ name: "large.png", mimeType: "image/png", buffer });
+    const sent = page.waitForResponse((r) => r.url().endsWith("/api/v1/image-geo") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Analiz et" }).click();
+    expect((await sent).status()).toBe(202);
+  });
+
+  // The search service is not part of this stack: its answer is faked in the browser, the image itself is real.
+  test("satellite image search: town picker, found area and image laid over the map", async ({ page }) => {
+    const note = `satellite ${Date.now()}`;
+    let search: object | null = null;
+    await page.route(/\/api\/v1\/image-geo$/, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      const body = await res.json();
+      body.satellite_enabled = true;
+      if (body.images[0]) body.images[0].satellite = search;
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.route(/\/image-geo\/places/, (route) => route.fulfill({ json: { items: [{ id: 7, name: "Roma", admin1: "Lazio", country_iso2: "IT" }] } }));
+    await page.route(/\/satellite$/, async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ geonameid: 7 });
+      const footprint = [[12.4, 42], [12.5, 42], [12.5, 41.9], [12.4, 41.9]];
+      search = { id: "s", status: "done", place: "Roma", radius_km: 10, scene_date: "2026-12-12", matches: [{ footprint, inliers: 640, agreeing: 1 }], error: null, created_at: "2026-12-21T00:00:00Z" };
+      await route.fulfill({ status: 202, json: search });
+    });
+    await login(page);
+    await page.goto("/image-geo");
+    await page.getByLabel("Görsel dosyası").setInputFiles(fileURLToPath(new URL("./fixtures-upload.png", import.meta.url)));
+    await page.getByLabel("Not (nereden geldi?)").fill(note);
+    await page.getByRole("radio", { name: /Uydu görüntüsü/ }).check();
+    await page.getByRole("button", { name: "Yükle", exact: true }).click();
+    await expect(page.getByTestId("image-geo-result")).toContainText(note); // our upload is open, not an image left by an earlier run
+    const box = page.getByTestId("satellite-search");
+    await page.getByRole("tab", { name: "Normal fotoğraf" }).click();
+    await expect(page.getByRole("button", { name: "Normal fotoğraf olarak analiz et" })).toBeVisible(); // nothing was sent to the vision model
+    await page.getByRole("tab", { name: "Uydu görüntüsü" }).click();
+    await expect(box.getByRole("button", { name: "Bu bölgede ara" })).toBeDisabled(); // no town picked yet
+    await box.getByLabel("Şehir ya da ilçe adı").fill("rom");
+    await box.getByRole("button", { name: "Roma, Lazio, IT" }).click();
+    await box.getByRole("button", { name: "Bu bölgede ara" }).click();
+    await expect(box.getByTestId("satellite-result")).toContainText("MGRS 33T TG");
+    await expect(box.getByTestId("satellite-result")).toContainText("640 ortak nokta");
+    await expect(page.getByText("görüntünün kapladığı alan")).toBeVisible();
+    await page.waitForTimeout(1500); // the overlay is drawn on the map canvas; a blocked or failed load is a console error
+    await page.screenshot({ path: "test-results/satellite-page.png", fullPage: true });
+    await page.getByTestId("point-map").screenshot({ path: "test-results/satellite-overlay.png" });
+    await page.getByRole("button", { name: "Sil", exact: true }).click();
+    const rows = page.getByTestId("image-geo-list").locator("li");
+    const before = await rows.count(); // earlier runs may have left images
+    await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+    await expect(rows).toHaveCount(before - 1);
+  });
+
+  test("image location page: camera GPS at once as MGRS, attach to an event, delete", async ({ page }) => {
+    await login(page);
+    await page.goto("/image-geo"); // menu link hidden for now (App.tsx SHOW_IMAGE_GEO_NAV)
+    const list = page.getByTestId("image-geo-list");
+    const upload = async (file: string) => {
+      await page.getByLabel("Görsel dosyası").setInputFiles(fileURLToPath(new URL(file, import.meta.url)));
+      const note = `${file} ${Date.now()}`;
+      await page.getByLabel("Not (nereden geldi?)").fill(note);
+      await page.getByRole("button", { name: "Analiz et" }).click();
+      await expect(page.getByTestId("image-geo-result")).toContainText(note); // not an image left by an earlier run
+    };
+    await upload("./fixtures-gps.jpg");
+    const exact = page.getByTestId("exact-point");
+    await expect(exact).toContainText("MGRS 33T TG 9259 4077"); // no worker runs here: read on upload
+    await expect(exact).toContainText("41.891667, 12.500000");
+    await expect(page.getByTestId("point-camera")).toBeInViewport();
+    expect((await page.getByTestId("point-map").boundingBox())!.height).toBeGreaterThan(300);
+    await page.waitForTimeout(500); // let the map paint before the optional screenshot
+    await expect(page.getByTestId("image-geo-result").locator("img")).toHaveAttribute("src", /^blob:/);
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT, fullPage: true });
+
+    await page.getByRole("button", { name: "Olaya bağla", exact: true }).click();
+    const attach = page.getByTestId("image-geo-attach");
+    await expect(attach).toContainText("olayı açabilen herkes görür");
+    const found = page.waitForResponse((r) => r.url().includes("/api/v1/events?") && r.url().includes("q="));
+    await attach.getByLabel("Olay ara (en az 3 harf)").fill("agreement");
+    const events = (await (await found).json()).items as { id: string }[];
+    expect(events.length).toBeGreaterThan(0);
+    await attach.getByRole("listitem").first().getByRole("button").first().click();
+    await attach.getByRole("button", { name: "Bu olaya bağla" }).click();
+    await expect(page).toHaveURL(new RegExp(`/events/${events[0].id}`));
+    await expect(page.getByTestId("media-geo-upload").last()).toContainText("fixtures-gps.jpg");
+
+    await page.goto("/image-geo");
+    await upload("./fixtures-upload.png");
+    await expect(page.getByTestId("image-geo-result")).toContainText("Tam nokta bilinmiyor");
+    const before = await list.getByRole("listitem").count();
+    await page.getByRole("button", { name: "Sil", exact: true }).click();
+    await page.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(before - 1);
+  });
+
   test("video report: badge in the list, filter, external watch link (never embedded)", async ({ page }) => {
     await login(page);
     const req = page.waitForRequest((r) => r.url().includes("/api/v1/events?") && r.url().includes("has_video=true"));

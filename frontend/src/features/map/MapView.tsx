@@ -68,6 +68,39 @@ function newBadge(text: string): { image: ImageData; ratio: number } | null {
   return { image: ctx.getImageData(0, 0, w, h), ratio };
 }
 
+type LayerKey = "fill" | "bubbles" | "areas" | "places" | "relations" | "badges";
+const LAYER_KEYS: LayerKey[] = ["fill", "bubbles", "areas", "places", "relations", "badges"];
+// bubbles repeat what the country colour already says and links are the busiest layer: both start off
+const DEFAULT_LAYERS: Record<LayerKey, boolean> = { fill: true, bubbles: false, areas: true, places: true, relations: false, badges: true };
+const LAYER_STORE = "haberci.map.layers.v1";
+const LAYER_LABEL: Record<LayerKey, string> = {
+  fill: "map.countryFill",
+  bubbles: "map.bubbles",
+  areas: "map.areas",
+  places: "map.places",
+  relations: "map.relations",
+  badges: "map.badges",
+};
+const HOME = { center: [30, 30] as [number, number], zoom: 1.6 };
+
+function loadLayers(): Record<LayerKey, boolean> {
+  const out = { ...DEFAULT_LAYERS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYER_STORE) ?? "{}") as Record<string, unknown>;
+    LAYER_KEYS.forEach((k) => {
+      if (typeof saved[k] === "boolean") out[k] = saved[k] as boolean;
+    });
+  } catch {
+    /* unreadable storage: defaults */
+  }
+  return out;
+}
+
+const FILL_COLOR = [
+  "interpolate", ["linear"], ["coalesce", ["feature-state", "share"], 0],
+  0, "#f3f0e8", 0.01, "#bae6fd", 0.3, "#38bdf8", 1, "#0369a1",
+] as const;
+
 export function MapView() {
   const { t } = useTranslation();
   const loc = useLocalized();
@@ -77,8 +110,21 @@ export function MapView() {
   const basemap = useBasemap();
   const withBase = basemap.data; // undefined until known: the map waits so it is built once
   const [mapError, setMapError] = useState<string | null>(null);
-  const [showRelations, setShowRelations] = useState(true);
-  const [showPlaces, setShowPlaces] = useState(true);
+  const [layers, setLayers] = useState(loadLayers);
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const shell = useRef<HTMLDivElement>(null);
+  const showRelations = layers.relations;
+  const setLayer = (k: LayerKey, on: boolean) =>
+    setLayers((prev) => {
+      const next = { ...prev, [k]: on };
+      try {
+        localStorage.setItem(LAYER_STORE, JSON.stringify(next));
+      } catch {
+        /* private mode: keep it for this visit only */
+      }
+      return next;
+    });
   const [zoom, setZoom] = useState(1.6);
   const areaLevel: 1 | 2 = zoom >= 4.5 ? 2 : 1;
   const places = useMapPlaces();
@@ -107,8 +153,8 @@ export function MapView() {
       map = new MLMap({
       container: container.current,
       style: withBase ? mapStyle(true, loc.lang) : STYLE,
-      center: [30, 30],
-      zoom: 1.6,
+      center: HOME.center,
+      zoom: HOME.zoom,
       minZoom: 1,
       maxZoom: 9,
       renderWorldCopies: false,
@@ -140,10 +186,7 @@ export function MapView() {
         type: "fill",
         source: "countries",
         paint: {
-          "fill-color": [
-            "interpolate", ["linear"], ["coalesce", ["feature-state", "share"], 0],
-            0, "#f3f0e8", 0.01, "#bae6fd", 0.3, "#38bdf8", 1, "#0369a1",
-          ],
+          "fill-color": FILL_COLOR as unknown as string,
           // over the basemap only countries with events are tinted, so land, water and names stay visible
           "fill-opacity": withBase ? ["case", [">", ["coalesce", ["feature-state", "share"], 0], 0], 0.5, 0] : 1,
         },
@@ -179,6 +222,7 @@ export function MapView() {
         id: "bubbles",
         type: "circle",
         source: "bubbles",
+        maxzoom: 5, // zoomed in, provinces and event sites take over
         paint: {
           "circle-radius": ["get", "r"],
           "circle-color": ["case", [">", ["get", "disputed"], 0], "#e11d48", "#0284c7"],
@@ -218,6 +262,7 @@ export function MapView() {
           id: "country-new",
           type: "symbol",
           source: "bubbles",
+          maxzoom: 5,
           filter: [">", ["get", "new_events"], 0],
           layout: { "icon-image": "new-badge", "icon-anchor": "bottom", "icon-offset": [0, -5], "icon-padding": 0, "symbol-sort-key": ["-", 0, ["get", "new_events"]] },
         });
@@ -272,7 +317,7 @@ export function MapView() {
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    const fc = (showPlaces ? areas.data?.features : undefined) ?? [];
+    const fc = areas.data?.features ?? [];
     const max = Math.max(1, ...fc.map((f) => Number(f.properties?.events ?? 0)));
     (map.getSource("areas") as GeoJSONSource).setData({
       type: "FeatureCollection",
@@ -280,9 +325,42 @@ export function MapView() {
     });
     (map.getSource("places") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: showPlaces ? (places.data?.features ?? []) : [],
+      features: places.data?.features ?? [],
     });
-  }, [ready, areas.data, places.data, showPlaces]);
+  }, [ready, areas.data, places.data]);
+
+  // Layer visibility (the country fill stays rendered for hover/click; only its tint goes)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const vis = (on: boolean) => (on ? "visible" : "none");
+    const set = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", vis(on));
+    set("bubbles", layers.bubbles);
+    set("country-new", layers.badges && layers.bubbles);
+    set("area-fill", layers.areas);
+    set("area-line", layers.areas);
+    set("place-clusters", layers.places);
+    set("place-points", layers.places);
+    set("place-new", layers.places && layers.badges);
+    set("links", layers.relations);
+    map.setPaintProperty("country-fill", "fill-color", layers.fill ? (FILL_COLOR as unknown as string) : "#f3f0e8");
+    map.setPaintProperty(
+      "country-fill",
+      "fill-opacity",
+      withBase ? (layers.fill ? ["case", [">", ["coalesce", ["feature-state", "share"], 0], 0], 0.5, 0] : 0) : 1,
+    );
+  }, [ready, layers, withBase]);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === shell.current && !!shell.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void shell.current?.requestFullscreen?.().catch((err) => console.warn("fullscreen refused", err));
+  };
+  const resetView = () => mapRef.current?.easeTo({ center: HOME.center, zoom: HOME.zoom });
 
   useEffect(() => {
     const map = mapRef.current;
@@ -402,7 +480,7 @@ export function MapView() {
   }, [ready, agg.data, labels, loc, t, toggle]);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-slate-800">
+    <div ref={shell} className={`flex h-full w-full flex-col overflow-hidden border border-slate-800 bg-slate-950 ${fullscreen ? "" : "rounded-lg"}`}>
       <div className="relative min-h-0 flex-1">
         <div ref={container} className="h-full w-full" />
         {(mapError || boundaries.error || (boundaries.isLoading && !mapError)) && (
@@ -416,15 +494,42 @@ export function MapView() {
             )}
           </div>
         )}
-        <div className="absolute top-2 left-2 flex flex-col gap-1">
-          <label className="flex items-center gap-2 rounded bg-slate-950/85 px-2 py-1 text-xs text-slate-300">
-            <input type="checkbox" checked={showRelations} onChange={(e) => setShowRelations(e.target.checked)} />
-            {t("map.relations")}
-          </label>
-          <label className="flex items-center gap-2 rounded bg-slate-950/85 px-2 py-1 text-xs text-slate-300">
-            <input type="checkbox" checked={showPlaces} onChange={(e) => setShowPlaces(e.target.checked)} />
-            {t("map.places")}
-          </label>
+        <div className="absolute top-2 left-2 flex flex-col items-start gap-1" data-testid="map-layers">
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className="rounded bg-slate-950/85 px-2 py-1 text-xs text-slate-200 hover:bg-slate-800"
+              aria-expanded={layersOpen}
+              onClick={() => setLayersOpen((o) => !o)}
+            >
+              {t("map.layers")} {layersOpen ? "▴" : "▾"}
+            </button>
+            <button
+              type="button"
+              className="rounded bg-slate-950/85 px-2 py-1 text-xs text-slate-200 hover:bg-slate-800"
+              onClick={toggleFullscreen}
+              title={t(fullscreen ? "map.exitFullscreen" : "map.fullscreen")}
+            >
+              {fullscreen ? "⤡" : "⛶"} {t(fullscreen ? "map.exitFullscreen" : "map.fullscreen")}
+            </button>
+            <button
+              type="button"
+              className="rounded bg-slate-950/85 px-2 py-1 text-xs text-slate-200 hover:bg-slate-800"
+              onClick={resetView}
+            >
+              {t("map.resetView")}
+            </button>
+          </div>
+          {layersOpen && (
+            <div className="flex flex-col gap-0.5 rounded bg-slate-950/85 px-2 py-1">
+              {LAYER_KEYS.map((k) => (
+                <label key={k} className="flex items-center gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={layers[k]} onChange={(e) => setLayer(k, e.target.checked)} />
+                  {t(LAYER_LABEL[k])}
+                </label>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {/* legend below the map (not over it), so it never collides with the attribution or the data */}

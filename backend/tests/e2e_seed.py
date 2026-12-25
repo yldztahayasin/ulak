@@ -101,6 +101,9 @@ class _Dates:
 
 
 def seed(db: Session, run: str) -> dict:
+    # Earlier runs of today would use up the daily limit of the image location page and leave images in its list.
+    db.execute(sql_text("DELETE FROM audit_logs WHERE action LIKE 'image_geo.%'"))
+    db.execute(sql_text("DELETE FROM analyst_images WHERE event_id IS NULL"))
     out: dict = {"run": run}
     basis = _Basis()
     used = {(d.year, d.month) for d in db.scalars(select(Event.event_date).where(Event.event_date.is_not(None)))}

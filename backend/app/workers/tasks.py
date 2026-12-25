@@ -325,16 +325,49 @@ def media_geo_analyze(analysis_id: str, automatic: bool = False) -> str | None:
     """Image -> place-name suggestions with the local vision model (one image; GPU worker, ai queue)."""
     import uuid
 
+    from sqlalchemy.orm.exc import StaleDataError
+
     from app.services import media_geo
 
     with get_sessionmaker()() as db:
-        a = media_geo.run(
-            db,
-            uuid.UUID(analysis_id),
-            gps_reader=lambda d, img: media_geo.original_gps(d, img, _http()),
-            automatic=automatic,
-        )
+        try:
+            a = media_geo.run(
+                db,
+                uuid.UUID(analysis_id),
+                gps_reader=lambda d, img: media_geo.original_gps(d, img, _http()),
+                automatic=automatic,
+            )
+        except StaleDataError:  # the uploader deleted the image while the model was reading it
+            db.rollback()
+            return None
         return a.status.value if a and a.status else None
+
+
+@celery_app.task(name="stratos.system.purge_image_geo")
+def purge_image_geo() -> int:
+    """Delete images of the image location page that were not attached to an event in time."""
+    from app.services import image_geo
+
+    with get_sessionmaker()() as db:
+        return image_geo.purge(db)
+
+
+@celery_app.task(name="stratos.system.satellite_search")
+def satellite_search(search_id: str) -> str | None:
+    """Uploaded satellite image -> its footprint on the map (satloc service; downloads one Sentinel-2 scene)."""
+    import uuid
+
+    from sqlalchemy.orm.exc import StaleDataError
+
+    from app.services import satellite
+
+    with get_sessionmaker()() as db:
+        try:
+            s = satellite.run(db, uuid.UUID(search_id), _http())
+        except StaleDataError:  # the uploader deleted the image meanwhile
+            db.rollback()
+            return None
+        return s.status if s else None
 
 
 @celery_app.task(name="stratos.ai.media_geo_auto")

@@ -7,8 +7,8 @@ the configured internal services. So a forgotten code path or a third-party libr
 the internet either.
 
 Allowed while offline: loopback, private/link-local addresses, Unix sockets, and name lookups for the
-hosts in DATABASE_URL, REDIS_URL, OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, OSV5M_URL, OFFLINE_ALLOWED_HOSTS
-and "localhost". A name that resolves to a public address is still refused at connect time.
+hosts in DATABASE_URL, REDIS_URL, OLLAMA_BASE_URL, OPENAI_COMPATIBLE_BASE_URL, OSV5M_URL, SATLOC_URL,
+OFFLINE_ALLOWED_HOSTS and "localhost". A name that resolves to a public address is still refused at connect time.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ def allowed_hosts(settings: Settings) -> frozenset[str]:
         settings.ollama_base_url,
         settings.openai_compatible_base_url,
         settings.osv5m_url,
+        settings.satloc_url,
     ):
         if url and (h := urlsplit(url).hostname):
             hosts.add(h.lower())

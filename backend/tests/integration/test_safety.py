@@ -73,6 +73,10 @@ def test_watch_zone_area_notifies_once(db, client, viewer_headers, admin_headers
         "/api/v1/safety/watch-zones", json={"name": "Lazio", "area_id": lazio}, headers=viewer_headers
     ).json()
     assert z["kind"] == "area" and z["area"]["name"] == "Lazio"
+    # the map draws the zone: its outline and a box to zoom to (around Rome)
+    assert z["geometry"]["type"] in ("Polygon", "MultiPolygon")
+    w, s_, e, n_ = z["bbox"]
+    assert w < 12.5 < e and s_ < 41.9 < n_
     ev = _event(db, "s_d")
     assert safety.check_watch_zones(db) == 1
     assert safety.check_watch_zones(db) == 0  # already notified
@@ -92,6 +96,9 @@ def test_watch_zone_radius_uses_district_for_recent_conflict(db, client, viewer_
         json={"name": "Near Rome", "place_id": 3169070, "radius_km": 10},
         headers=viewer_headers,
     ).json()
+    assert near["geometry"]["type"] == "Polygon"
+    w, s_, e, n_ = near["bbox"]
+    assert 0.2 < e - w < 0.3 and 0.15 < n_ - s_ < 0.2  # a 10 km circle at Rome's latitude
     far = client.post(
         "/api/v1/safety/watch-zones",
         json={"name": "Springfield", "place_id": 4250542, "radius_km": 50},

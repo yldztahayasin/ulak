@@ -1,7 +1,9 @@
 """Phase 3: place-name suggestions for event images (local vision model), approved by an analyst.
 
 Reading suggestions needs events:read; asking for one and deciding needs events:review. No endpoint returns a
-coordinate from the model: candidates are gazetteer names and levels; an approved candidate becomes an ordinary
+coordinate from the model: candidates are gazetteer names and levels, in the listing also the gazetteer point of a
+suggested town (`city_point`, not where the photo was taken) and, for reviewers, the camera GPS (`camera_point`);
+an approved candidate becomes an ordinary
 event location and is served by the normal location rules (recent conflict events at district level).
 """
 
@@ -13,10 +15,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 
-from app.api.deps import DbSession, require_permission
+from app.api.deps import DbSession, require_permission, user_permissions
 from app.domain.exif import date_check
 from app.models import AnalystImage, DocumentImage, Event, MediaGeoAnalysis, User
 from app.services import media_geo
+from app.services.media import UPLOAD_MAX_BYTES
 
 router = APIRouter(tags=["media-geo"])
 Reader = Annotated[User, Depends(require_permission("events:read"))]
@@ -59,9 +62,13 @@ def list_for_event(event_id: uuid.UUID, db: DbSession, user: Reader) -> dict:
         .where(MediaGeoAnalysis.event_id == event_id)
         .order_by(MediaGeoAnalysis.created_at.desc())
     ).all()
+    views = [media_geo.view(a) for a in analyses]
+    media_geo.add_city_points(db, views)
+    if "events:review" in user_permissions(user):
+        media_geo.add_camera_points(analyses, views)
     by_image: dict[uuid.UUID, list] = {}
-    for a in analyses:
-        by_image.setdefault(a.raw_document_id or a.analyst_image_id, []).append(media_geo.view(a))
+    for a, v in zip(analyses, views, strict=True):
+        by_image.setdefault(a.raw_document_id or a.analyst_image_id, []).append(v)
     uploads = db.execute(
         select(AnalystImage.id, AnalystImage.filename, AnalystImage.note, AnalystImage.exif, AnalystImage.created_at)
         .where(AnalystImage.event_id == event_id)
@@ -108,16 +115,17 @@ class ApproveIn(BaseModel):
     index: int = Field(ge=0, le=10)
 
 
-def _get(db, analysis_id: uuid.UUID) -> MediaGeoAnalysis:
+def _get(db, analysis_id: uuid.UUID, user: User) -> MediaGeoAnalysis:
     a = db.get(MediaGeoAnalysis, analysis_id)
-    if a is None:
+    # not attached to an event: only the uploader may see or use it
+    if a is None or (a.event_id is None and a.requested_by != user.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     return a
 
 
 @router.post("/media-geo/{analysis_id}/approve")
 def approve(analysis_id: uuid.UUID, body: ApproveIn, db: DbSession, user: Reviewer) -> dict:
-    a = _get(db, analysis_id)
+    a = _get(db, analysis_id, user)
     try:
         loc = media_geo.approve(db, a, body.index, user)
     except media_geo.MediaGeoError as exc:
@@ -127,7 +135,7 @@ def approve(analysis_id: uuid.UUID, body: ApproveIn, db: DbSession, user: Review
 
 @router.post("/media-geo/{analysis_id}/reject")
 def reject(analysis_id: uuid.UUID, db: DbSession, user: Reviewer) -> dict:
-    a = _get(db, analysis_id)
+    a = _get(db, analysis_id, user)
     try:
         media_geo.reject(db, a, user)
     except media_geo.MediaGeoError as exc:
@@ -147,7 +155,7 @@ class ShadowIn(BaseModel):
 def shadow_check(analysis_id: uuid.UUID, body: ShadowIn, db: DbSession, user: Reviewer) -> dict:
     """ShadowFinder-style aid: is each suggested place consistent with the sun elevation measured from a shadow?
     Returns verdicts and country names only, never a coordinate or a band; not stored."""
-    a = _get(db, analysis_id)
+    a = _get(db, analysis_id, user)
     try:
         return media_geo.shadow_check(
             db,
@@ -163,7 +171,7 @@ def shadow_check(analysis_id: uuid.UUID, body: ShadowIn, db: DbSession, user: Re
         raise _http(exc) from exc
 
 
-MAX_UPLOAD = 20_000_000
+MAX_UPLOAD = UPLOAD_MAX_BYTES
 
 
 async def _read(file: UploadFile) -> bytes:
@@ -216,7 +224,7 @@ async def exif_gps(
     user: Reviewer,
     file: Annotated[UploadFile, File(description="the same original file, re-sent after screening")],
 ) -> dict:
-    a = _get(db, analysis_id)
+    a = _get(db, analysis_id, user)
     data = await _read(file)
     try:
         media_geo.add_upload_gps(db, a, data, user)

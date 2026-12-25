@@ -142,17 +142,13 @@ def dispatch_auto(db: Session, enqueue: Callable[[uuid.UUID], None]) -> int:
     return len(queued)
 
 
-def upload(
-    db: Session, event_id: uuid.UUID, raw: bytes, user: User, filename: str | None = None, note: str | None = None
-) -> MediaGeoAnalysis:
-    """Analyst attaches an image to the event: EXIF summary extracted automatically, image stored re-encoded,
-    analysed. The original is held until screening is over (its GPS is read only if screening passes)."""
+def store_image(
+    db: Session, event_id: uuid.UUID | None, raw: bytes, user: User, filename: str | None, note: str | None
+) -> AnalystImage:
     from app.services import media
 
-    if db.get(Event, event_id) is None:
-        raise MediaGeoError("event not found", 404)
     try:
-        enc = media.reencode(raw)
+        enc = media.reencode(raw, media.UPLOAD_MAX_BYTES, media.UPLOAD_MAX_PIXELS)
     except media.ImageRejected as exc:
         raise MediaGeoError(f"image rejected: {exc}") from exc
     ai = AnalystImage(
@@ -170,9 +166,33 @@ def upload(
     )
     db.add(ai)
     db.flush()
+    return ai
+
+
+def upload(
+    db: Session,
+    event_id: uuid.UUID | None,
+    raw: bytes,
+    user: User,
+    filename: str | None = None,
+    note: str | None = None,
+) -> MediaGeoAnalysis:
+    """Analyst attaches an image to the event: EXIF summary extracted automatically, image stored re-encoded,
+    analysed. The original is held until screening is over (its GPS is read only if screening passes)."""
+    from app.services import media
+
+    if event_id is not None and db.get(Event, event_id) is None:
+        raise MediaGeoError("event not found", 404)
+    ai = store_image(db, event_id, raw, user, filename, note)
     a = MediaGeoAnalysis(event_id=event_id, analyst_image_id=ai.id, requested_by=user.id)
+    if event_id is None and (ai.exif or {}).get("has_gps"):
+        # the image page shows the camera position at once; run() computes the same candidate again
+        a.candidates = [_exif_candidate(db, media.exif_gps(raw))]
     db.add(a)
-    audit.record(db, "media_geo.upload", user=user, entity_type="event", entity_id=event_id)
+    if event_id is None:
+        audit.record(db, "image_geo.upload", user=user, entity_type="analyst_image", entity_id=ai.id)
+    else:
+        audit.record(db, "media_geo.upload", user=user, entity_type="event", entity_id=event_id)
     db.commit()
     return a
 
@@ -230,7 +250,7 @@ def vision_provider() -> LLMProvider:
 def _headline(db: Session, a: MediaGeoAnalysis) -> str | None:
     if a.raw_document_id:
         return db.scalar(select(ProcessedDocument.title).where(ProcessedDocument.raw_document_id == a.raw_document_id))
-    ev = db.get(Event, a.event_id)
+    ev = db.get(Event, a.event_id) if a.event_id else None
     return ev.title if ev else None
 
 
@@ -555,6 +575,8 @@ def shadow_check(
 def approve(db: Session, a: MediaGeoAnalysis, index: int, user: User) -> EventLocation:
     if a.status != MediaGeoStatus.DONE:
         raise MediaGeoError("only finished analyses can be approved", 409)
+    if a.event_id is None:
+        raise MediaGeoError("attach the image to an event first", 409)
     if a.decision is not None:
         raise MediaGeoError("already decided", 409)
     cands = a.candidates or []
@@ -613,7 +635,8 @@ def reject(db: Session, a: MediaGeoAnalysis, user: User) -> None:
     db.commit()
 
 
-# API'YE GİDEN ADAYLAR (TR): kamera GPS noktası onaydan önce kullanıcıya gösterilmez. Onaylanınca normal olay
+# API'YE GİDEN ADAYLAR (TR): kamera GPS noktası onaydan önce yalnız inceleme yetkisine gösterilir (add_camera_points).
+# Onaylanınca normal olay
 # konumu olur ve çatışma gecikmesi dahil tüm sunum kurallarına (geocoding.location_view) tabi olur.
 def _public_candidates(cands: list[dict] | None) -> list[dict] | None:
     """Candidates as served: the camera GPS point stays server-side until an analyst approves it (then it is an
@@ -625,8 +648,45 @@ def _public_candidates(cands: list[dict] | None) -> list[dict] | None:
         g = c.get("gazetteer")
         if isinstance(g, dict) and "point" in g:
             c = {**c, "gazetteer": {k: v for k, v in g.items() if k != "point"}}
-        out.append(c)
+        out.append(dict(c))
     return out
+
+
+# Only suggestions with evidence in the photo get a point: a number next to a headline guess looks like a finding.
+CITY_POINT_BASES = ("visible_text", "landmark")
+
+
+def add_city_points(db: Session, views: list[dict]) -> None:
+    """Add `city_point` {lat, lon} to served place candidates: the GAZETTEER's point of the suggested town, not where
+    the photo was taken. Not for camera GPS (add_camera_points) or provinces/districts (areas)."""
+    places: dict[int, list[dict]] = {}
+    for v in views:
+        for c in v["candidates"] or []:
+            g = c.get("gazetteer")
+            if c.get("basis") in CITY_POINT_BASES and g and g["kind"] == "place" and g.get("keep_point"):
+                places.setdefault(int(g["ref"]), []).append(c)
+    if not places:
+        return
+    rows = db.execute(
+        select(GeoPlace.geonameid, func.ST_Y(GeoPlace.geom), func.ST_X(GeoPlace.geom)).where(
+            GeoPlace.geonameid.in_(places), GeoPlace.geom.is_not(None)
+        )
+    )
+    for gid, lat, lon in rows:
+        for c in places[gid]:
+            # new dict: the stored JSON must not change
+            c["gazetteer"] = {**c["gazetteer"], "city_point": {"lat": round(lat, 4), "lon": round(lon, 4)}}
+
+
+def add_camera_points(analyses: list[MediaGeoAnalysis], views: list[dict]) -> None:
+    """Add `camera_point` {lat, lon} to served camera GPS candidates: where the photo was taken, from the original
+    file's EXIF. For reviewers only (the caller checks), so they can judge it before approving. The conflict
+    delay does not apply here; it does to the approved location (geocoding.location_view)."""
+    for a, v in zip(analyses, views, strict=True):
+        for stored, c in zip(a.candidates or [], v["candidates"] or [], strict=True):
+            point = (stored.get("gazetteer") or {}).get("point")
+            if stored.get("basis") == "exif_gps" and point:
+                c["gazetteer"] = {**c["gazetteer"], "camera_point": {"lat": point[0], "lon": point[1]}}
 
 
 def view(a: MediaGeoAnalysis) -> dict:

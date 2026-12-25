@@ -41,7 +41,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
         className="w-full max-w-sm space-y-4 rounded-lg border border-slate-800 bg-slate-900 p-6"
       >
         <div>
-          <div className="text-xl font-semibold tracking-wider text-sky-400">
+          <div className="text-3xl font-black tracking-[0.2em] text-sky-400">
             {t("app.name")}
           </div>
           <div className="text-xs text-slate-500">{t("app.tagline")}</div>

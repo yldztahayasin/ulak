@@ -45,7 +45,8 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 | Kurum LLM API'si (`qwen3.8-27b`, kampüs ağı) | ⚠️ kısmi | Canlıda varsayılan; yedek yerel model. 20 haberde daha çok yer buldu ama daha yavaş; elle etiketli setle ölçülmedi. Sabit IP gerekiyor (kampüs DNS'i eksik) |
 | Konumlandırma Aşama 1 (il/ilçe sınırları, kural tabanlı çözümleyici, rol sınırları, harita katmanları) | ⚠️ kısmi | geoBoundaries + GeoNames canlıda; 100 olaydaki konumlar: 57 çözüldü, 29 gazetecide yok (su alanı, kurum, yazım farkı), 28 ülke, 8 şehir altı, 2 belirsiz; il/ilçe takma adları (18.189). Eksik: eski olayların rol bilgisi, Türkçe exonimler |
 | Güvenlik sayfası (olay yoğunluğu, seyahat kontrolü, izleme bölgeleri) | ✅ | Sayılar bildirilen olaylardır, olasılık değildir (sayfada yazıyor). Kategori YZ'den geldiği için gürültülü olabilir. Altlık harita (OSM, z0–8, kendi sunucumuzdan) ✅ |
-| Görsellerden konum önerisi (Aşama 3a) + gölge denetimi (3b) | ⚠️ kısmi | Canlıda çalışıyor (`media-geo-v3`; `media-geo-v4` istemi 2026-12-19'da dağıtıldı, bir gerçek görselde bitti; başlık yankısı süzülüyor). Gölge denetimi canlıda denendi (koordinatsız). OSV-5M ülke ipucu canlıda (isteğe bağlı `geoml` profili, ~1 sn/görsel CPU; haber fotoğraflarında zayıf). Kalite oranı ölçülmedi (etiketli örnek yok); görsel model gecikmesi 65–260 sn. Video kareleri yok |
+| Uydu görüntüsünden konum (`satloc`) | ⚠️ kısmi | Canlıda (2026-12-21). Bölge ve dünya araması denemelerde çalıştı; haber görsellerindeki doğruluk ölçülmedi |
+| Görsellerden konum önerisi (Aşama 3a) + gölge denetimi (3b) | ⚠️ kısmi | Canlıda çalışıyor (`media-geo-v3`; `media-geo-v4` istemi 2026-12-19'da dağıtıldı, bir gerçek görselde bitti; başlık yankısı süzülüyor). Fotoğraf kanıtlı şehir önerilerinde gazetteer noktası gösterilir. Olaysız yükleme sayfası `/image-geo` (migration `0028`). Gölge denetimi canlıda denendi (koordinatsız). OSV-5M ülke ipucu canlıda (isteğe bağlı `geoml` profili, ~1 sn/görsel CPU; haber fotoğraflarında zayıf). Kalite oranı ölçülmedi (etiketli örnek yok); görsel model gecikmesi 65–260 sn. Video kareleri yok |
 | DVIDS video connector + kaldırılan varlık denetimi | ⚠️ kod + test, **canlı denenmedi** | `DVIDS_API_KEY` yok → kaynak `missing_credentials` |
 | Kullanıcı listesindeki haber siteleri (70 RSS + ön filtre) | ✅ | 70/70 ilk çekim başarılı, 1.810 haber; YZ kuyruğu birkaç saatte erir. EL/BG çıkarım kalitesi ölçülmedi |
 | Testler | ✅ backend 340/340, frontend 13/13, E2E canlı 27/27 (+17 yazma atlandı), E2E yığını 43/43 (+1 atlandı) — 2026-12-19 | `pytest -q`, `npm test`, `npm run e2e`, `py -3.12 scripts/e2e_stack.py` |
@@ -58,7 +59,7 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 
 ## Bilgiler
 - Host portları: DB `55432`, Redis `56379`, API `8010` (5432/5433/8000/8080 başka uygulamalarda).
-- Dev admin: `admin@stratos.local`, şifre `.env` → `BOOTSTRAP_ADMIN_PASSWORD` (sadece ilk kullanıcı yoksa oluşturulur).
+- Dev admin: `admin@haberci.local`, şifre `.env` → `BOOTSTRAP_ADMIN_PASSWORD` (sadece ilk kullanıcı yoksa oluşturulur).
 - OpenAPI: http://localhost:8010/docs
 
 ## Henüz yok

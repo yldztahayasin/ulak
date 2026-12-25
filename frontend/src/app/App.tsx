@@ -25,6 +25,10 @@ import { RelationPage } from "../pages/RelationPage";
 import { LoginPage } from "../pages/Login";
 import { AccountPage } from "../pages/AccountPage";
 import { DocumentsPage } from "../pages/DocumentsPage";
+import { ImageGeoPage } from "../pages/ImageGeoPage";
+
+// Temporarily hidden from the menu; the /image-geo route stays reachable by URL.
+const SHOW_IMAGE_GEO_NAV = false;
 import { QueuePage } from "../pages/QueuePage";
 import { SafetyPage } from "../pages/SafetyPage";
 import { UsersPage } from "../pages/UsersPage";
@@ -68,6 +72,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   const canAssistant = useCan("assistant:use");
   const canReports = useCan("reports:write");
   const canUpload = useCan("documents:upload");
+  const canReview = useCan("events:review");
   const canUsers = useCan("users:admin");
   const canQueue = useCan("ai:admin");
   const link = ({ isActive }: { isActive: boolean }) =>
@@ -80,7 +85,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <nav className="flex items-center gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2 text-sm">
-        <span className="font-semibold tracking-wider text-sky-400">
+        <span className="flex items-center gap-1.5 text-lg leading-none font-black tracking-[0.18em] text-sky-400">
+          <span aria-hidden className="h-5 w-1.5 rounded-sm bg-sky-500" />
           {t("app.name")}
         </span>
         <NavLink to="/" end className={link}>
@@ -105,6 +111,11 @@ function Shell({ onLogout }: { onLogout: () => void }) {
         {canUpload && (
           <NavLink to="/documents" className={link}>
             {t("nav.documents")}
+          </NavLink>
+        )}
+        {SHOW_IMAGE_GEO_NAV && canReview && (
+          <NavLink to="/image-geo" className={link}>
+            {t("nav.imageGeo")}
           </NavLink>
         )}
         <NavLink to="/safety" className={link}>
@@ -171,6 +182,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/verification" element={<VerificationPage />} />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/image-geo" element={<ImageGeoPage />} />
           <Route path="/queue" element={<QueuePage />} />
           <Route path="/safety" element={<SafetyPage />} />
           <Route path="/users" element={<UsersPage />} />

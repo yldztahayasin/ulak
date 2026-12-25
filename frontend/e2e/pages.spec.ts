@@ -14,6 +14,7 @@ const pages: [string, RegExp][] = [
   ["/assistant", /Asistan|Soru/],
   ["/countries/TR", /Türkiye/],
   ["/documents", /Belge yükle/],
+  ["/image-geo", /Görsel yükle/],
   ["/users", /Kullanıcı listesi/],
   ["/queue", /YZ işleme kuyruğu/],
   ["/safety", /Güvenlikle ilgili olay yoğunluğu/],

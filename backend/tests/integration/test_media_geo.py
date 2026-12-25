@@ -106,8 +106,9 @@ def test_suggest_then_approve_creates_gazetteer_location(db, client, admin_heade
     a = media_geo.run(db, aid, provider=fake)
     assert fake.seen_images == 1 and a.status == MediaGeoStatus.DONE
     listing = client.get(f"/api/v1/events/{event_id}/media-geo", headers=viewer_headers)
-    assert not COORD_KEY.search(listing.text)  # names and levels only, never a coordinate
     (c,) = listing.json()["images"][0]["analyses"][0]["candidates"]
+    assert c["gazetteer"]["city_point"] == {"lat": 41.8919, "lon": 12.5113}  # the gazetteer's point of Rome
+    assert "city_point" not in a.candidates[0]["gazetteer"]  # served only, not stored
     assert c["basis"] == "visible_text" and c["status"] == "resolved" and c["precision"] == "city"
     assert c["gazetteer"]["name"] == "Rome" and c["gazetteer"]["admin2"]["name"] == "Roma"
 
@@ -124,6 +125,25 @@ def test_suggest_then_approve_creates_gazetteer_location(db, client, admin_heade
     assert db.get(EventLocation, loc.id).geocoder == "media_geo+analyst"
     views = client.get(f"/api/v1/events/{event_id}/evidence", headers=viewer_headers).json()["locations"]
     assert any(v["name"] == "Rome" and v["role"] == "event_site" for v in views)
+
+
+def test_city_point_only_with_photo_evidence(db, client, admin_headers, gazetteer):  # noqa: F811
+    event_id, raw_id = _event_with_image(db, "mg_point")
+
+    def served(basis, texts=("ROMA TERMINI",)):
+        a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
+        db.add(a)
+        db.flush()
+        cand = {"name": "Rome", "country_iso2": "IT", "basis": basis, "evidence": "Roma Termini"}
+        media_geo.run(db, a.id, provider=FakeVision(_result(texts=texts, cands=[cand])))
+        r = client.get(f"/api/v1/events/{event_id}/media-geo", headers=admin_headers)
+        (v,) = [v for v in r.json()["images"][0]["analyses"] if v["id"] == str(a.id)]
+        return v["candidates"][0]
+
+    assert "city_point" in served("landmark")["gazetteer"]
+    assert "city_point" not in served("article_context")["gazetteer"]
+    c = served("visible_text", texts=())
+    assert c["basis"] == "unverified" and "city_point" not in c["gazetteer"]
 
 
 def test_forces_in_photo_not_refused(db, gazetteer):
@@ -183,7 +203,9 @@ def test_generic_words_country_aliases_and_duplicates(db, gazetteer):  # noqa: F
     assert a.candidates[1]["status"] == "country_only" and a.candidates[1]["gazetteer"] is None
 
 
-def test_exif_gps_becomes_point_candidate_only_after_screening(db, client, admin_headers, gazetteer):  # noqa: F811
+def test_exif_gps_becomes_point_candidate_only_after_screening(
+    db, client, admin_headers, viewer_headers, gazetteer, monkeypatch
+):  # noqa: F811
     event_id, raw_id = _event_with_image(db, "mg_f")
     db.get(DocumentImage, raw_id).exif = {"has_gps": True, "taken_at": None}
     a = MediaGeoAnalysis(event_id=event_id, raw_document_id=raw_id)
@@ -193,9 +215,16 @@ def test_exif_gps_becomes_point_candidate_only_after_screening(db, client, admin
     (c,) = a.candidates
     assert c["basis"] == "exif_gps" and c["status"] == "resolved" and c["precision"] == "point"
     assert c["gazetteer"]["kind"] == "exif_point" and c["gazetteer"]["keep_point"] is True
-    # the point stays server-side until approval
-    listing = client.get(f"/api/v1/events/{event_id}/media-geo", headers=admin_headers)
+    # before approval only reviewers see the point, also while the event's map points are withheld
+    url = f"/api/v1/events/{event_id}/media-geo"
+    served = client.get(url, headers=admin_headers).json()["images"][0]["analyses"][0]["candidates"][0]["gazetteer"]
+    assert served["camera_point"] == {"lat": 41.89, "lon": 12.51} and "point" not in served
+    listing = client.get(url, headers=viewer_headers)
     assert "41.89" not in listing.text and 'point": [' not in listing.text
+    with monkeypatch.context() as m:
+        m.setattr(geocoding, "point_withheld", lambda d, e: True)  # recent conflict event
+        assert "41.89" in client.get(url, headers=admin_headers).text
+        assert "41.89" not in client.get(url, headers=viewer_headers).text
     r = client.post(f"/api/v1/media-geo/{a.id}/approve", json={"index": 0}, headers=admin_headers)
     loc = db.get(EventLocation, r.json()["location_id"])
     assert loc.geom is not None and loc.precision == LocationPrecision.POINT and loc.admin2_id is not None
@@ -342,8 +371,8 @@ def test_country_hints_only_after_screening(db, client, admin_headers, gazetteer
     media_geo.run(db, b.id, provider=FakeVision(_result()), hints=hints)
     assert b.country_hints == [{"country_iso2": "IT", "score": 0.41}] and calls[0][:2] == b"\xff\xd8"  # JPEG
     listing = client.get(f"/api/v1/events/{event_id}/media-geo", headers=admin_headers)
-    assert not COORD_KEY.search(listing.text)
-    assert any(x["country_hints"] for x in listing.json()["images"][0]["analyses"])
+    served = [x["country_hints"] for x in listing.json()["images"][0]["analyses"]]
+    assert any(served) and not COORD_KEY.search(json.dumps(served))  # a hint is a country, never a coordinate
 
 
 def test_shadow_check_province_candidate(db, client, admin_headers, gazetteer):  # noqa: F811

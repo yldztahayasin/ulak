@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+import re
 import secrets
 import time
 
@@ -12,6 +13,7 @@ from app.core.config import get_settings
 from app.core.netguard import install_offline_guard
 from app.ingest.http import redact_url
 from app.services import metrics
+from app.services.media import UPLOAD_MAX_BYTES
 
 # JSON API: nothing in a response may load or run anything. /docs (Swagger UI) needs its own assets.
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -21,6 +23,8 @@ DOCS_CSP = (
     "frame-ancestors 'none'"
 )
 _BODY_METHODS = {"POST", "PUT", "PATCH"}
+# image uploads by analysts; keep in step with the location in frontend/nginx.conf
+_IMAGE_UPLOAD = re.compile(r"/api/v1/(image-geo|events/[^/]+/media-geo-uploads|media-geo/[^/]+/exif-gps)")
 
 
 def _is_private(host: str | None) -> bool:
@@ -88,11 +92,12 @@ def create_app() -> FastAPI:
             if length is None and request.headers.get("transfer-encoding"):
                 # chunked upload without a declared size: refuse instead of buffering it
                 return JSONResponse({"detail": "Content-Length required"}, status_code=411)
-            limit = (
-                settings.upload_max_bytes + 64_000  # multipart framing
-                if request.url.path == "/api/v1/documents/upload"
-                else settings.max_request_body_bytes
-            )
+            if request.url.path == "/api/v1/documents/upload":
+                limit = settings.upload_max_bytes + 64_000  # multipart framing
+            elif _IMAGE_UPLOAD.fullmatch(request.url.path):
+                limit = UPLOAD_MAX_BYTES + 64_000
+            else:
+                limit = settings.max_request_body_bytes
             if length is not None and (not length.isdigit() or int(length) > limit):
                 return JSONResponse({"detail": "Request body too large"}, status_code=413)
         response = await call_next(request)

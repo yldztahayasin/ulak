@@ -31,6 +31,7 @@ class MediaGeoAnalysis(UUIDPk, Base):
     __table_args__ = (
         Index("ix_media_geo_analyses_event_image", "event_id", "raw_document_id"),
         CheckConstraint("num_nonnulls(raw_document_id, analyst_image_id) = 1", name="one_image"),
+        CheckConstraint("raw_document_id IS NULL OR event_id IS NOT NULL", name="news_image_has_event"),
     )
     # exactly one: a news image (document_images) or an image an analyst uploaded to the event
     raw_document_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -39,7 +40,8 @@ class MediaGeoAnalysis(UUIDPk, Base):
     analyst_image_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("analyst_images.id", ondelete="CASCADE"), index=True
     )
-    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"))
+    # null: an image located on its own page and not attached to an event (visible to requested_by only)
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"))
     status: Mapped[MediaGeoStatus] = mapped_column(
         str_enum(MediaGeoStatus, "media_geo_status"), default=MediaGeoStatus.PENDING, server_default="pending"
     )
@@ -77,7 +79,8 @@ class AnalystImage(UUIDPk, Base):
     Not part of data packages."""
 
     __tablename__ = "analyst_images"
-    event_id: Mapped[uuid.UUID] = mapped_column(
+    # null: not attached to an event; private to uploaded_by and deleted after image_geo.KEEP_DAYS
+    event_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), index=True
     )
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(

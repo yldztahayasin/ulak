@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Haberci",
+    "name": "HABERCİ",
     "tagline": "Küresel Stratejik Analiz"
   },
   "nav": {
@@ -13,6 +13,7 @@
     "graph": "Grafik",
     "reports": "Raporlar",
     "documents": "Belgeler",
+    "imageGeo": "Görselden Konum",
     "users": "Kullanıcılar",
     "queue": "Kuyruk",
     "safety": "Güvenlik"
@@ -84,7 +85,14 @@
     "openEvent": "Olayı aç",
     "new": "YENİ",
     "newEvents": "{{count}} yeni",
-    "newNote": "Son {{hours}} saatte gelen haber var."
+    "newNote": "Son {{hours}} saatte gelen haber var.",
+    "layers": "Katmanlar",
+    "countryFill": "Ülke yoğunluğu (renk)",
+    "bubbles": "Ülke baloncukları",
+    "badges": "YENİ rozetleri",
+    "fullscreen": "Tam ekran",
+    "exitFullscreen": "Tam ekrandan çık",
+    "resetView": "Dünya görünümü"
   },
   "timeline": {
     "title": "Zaman çizelgesi",
@@ -816,7 +824,74 @@
     "delete": "Sil",
     "noZones": "Henüz izleme bölgesi yok.",
     "hits_one": "{{count}} bildirim",
-    "hits_other": "{{count}} bildirim"
+    "hits_other": "{{count}} bildirim",
+    "zoneLegend": "izleme bölgem",
+    "showOnMap": "Haritada göster"
+  },
+  "imageGeo": {
+    "title": "Görselden Konum",
+    "help": "Bir görsel yükleyin: dosyadaki kamera GPS'i hemen okunur, yerel görsel model yazılardan ve tanınan yerlerden şehir önerir. GPS yoksa tam nokta bilinemez.",
+    "upload": "Görsel yükle",
+    "file": "Görsel dosyası",
+    "note": "Not (nereden geldi?)",
+    "submit": "Analiz et",
+    "limits": "JPEG/PNG/WebP/GIF, en fazla 20 MB. Bugün {{used}}/{{limit}} kullanıldı. Görseli yalnız siz görürsünüz; olaya bağlanmazsa {{days}} gün sonra silinir.",
+    "tooLarge": "Dosya 20 MB'tan büyük.",
+    "mine": "Yüklemelerim",
+    "empty": "Henüz görsel yüklemediniz.",
+    "expires": "silinme: {{date}}",
+    "status": {
+      "satellite": "uydu görüntüsü",
+      "pending": "çalışıyor…",
+      "done": "tamamlandı",
+      "failed": "başarısız",
+      "refused": "reddedildi"
+    },
+    "map": "Harita",
+    "mapError": "Harita açılamadı (WebGL yok).",
+    "legendCamera": "çekim noktası (kamera GPS)",
+    "legendCity": "şehrin genel noktası",
+    "noPoints": "Haritada gösterilecek nokta yok.",
+    "result": "Sonuç",
+    "exact": "Tam çekim noktası",
+    "exactHint": "Kamera kaydıdır: fotoğrafçının durduğu yeri gösterir ve sonradan değiştirilmiş olabilir.",
+    "exactUnknown": "Tam nokta bilinmiyor: dosyada okunabilir kamera GPS'i yok.",
+    "attach": "Olaya bağla",
+    "attachHelp": "Haritaya eklemek için önce bir olaya bağlayın, sonra olay sayfasında öneriyi onaylayın.",
+    "attachWarning": "Bağlayınca bu görseli ve notunuzu olayı açabilen herkes görür; buradan geri alınamaz.",
+    "search": "Olay ara (en az 3 harf)",
+    "noEvents": "Olay bulunamadı.",
+    "attachConfirm": "Bu olaya bağla",
+    "delete": "Sil",
+    "deleteConfirm": "Kalıcı olarak sil",
+    "openExternal": "Koordinatı kopyala",
+    "copied": "Kopyalandı",
+    "kind": {
+      "label": "Bu görsel ne?",
+      "photo": "Normal fotoğraf",
+      "photoHint": "Yerden ya da elde çekilmiş",
+      "satellite": "Uydu görüntüsü",
+      "satelliteHint": "Tam yukarıdan görünüm",
+      "submitSatellite": "Yükle",
+      "asPhoto": "Normal fotoğraf olarak analiz et"
+    },
+    "sat": {
+      "help": "Şehir yazarsanız görüntü, o yerin 10 km çevresindeki güncel Sentinel-2 görüntüsünde aranır (10 m ayrıntı; 1-2 km'lik çok yakın planlar bulunamayabilir). Yer bilinmiyorsa bütün dünyada aranır; yalnız uzaydan geniş görünümler için uygundur.",
+      "place": "Şehir ya da ilçe adı",
+      "noPlace": "Bu adla yer bulunamadı.",
+      "region": "Bu bölgede ara",
+      "world": "Bütün dünyada ara",
+      "worldHint": "Yaklaşık 70 km'den geniş alan gösteren görüntüler için",
+      "pending": "Aranıyor… (birkaç dakika sürebilir)",
+      "failed": "Arama yapılamadı: {{error}}",
+      "notFound": "Bulunamadı: görüntü hiçbir yerin üstüne oturmadı.",
+      "inPlace": "{{place}} ve {{km}} km çevresi",
+      "inWorld": "Bütün dünya",
+      "match": "alanın ortası, {{inliers}} ortak nokta",
+      "check": "Aday sonuçtur; haber görsellerindeki doğruluğu ölçülmedi. Haritada üst üste konan görüntüyü gözle karşılaştırın.",
+      "legend": "görüntünün kapladığı alan",
+      "credit": "Contains modified Copernicus Sentinel data. Dünya araması: EarthLoc (2021 arşivi)."
+    }
   },
   "mediaGeo": {
     "title": "Görsellerden konum önerileri",
@@ -837,6 +912,9 @@
       "unverified": "doğrulanmadı",
       "exif_gps": "kamera GPS"
     },
+    "cameraPoint": "çekim noktası (kamera GPS)",
+    "cityPoint": "şehrin genel noktası (çekildiği yer bilinmiyor)",
+    "point": "nokta",
     "approve": "Onayla",
     "approved": "onaylandı",
     "reject": "Önerileri reddet",

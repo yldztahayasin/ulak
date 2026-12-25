@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FeatureCollection } from "geojson";
+import type { FeatureCollection, Geometry } from "geojson";
 import { type GeoJSONSource, Map as MLMap, type MapLayerMouseEvent, NavigationControl, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,7 +42,11 @@ type Zone = {
   radius_km: number | null;
   is_active: boolean;
   hits: number;
+  geometry: Geometry | null; // the zone itself (outline or circle), drawn on the map
+  bbox: [number, number, number, number] | null;
 };
+type Focus = { bbox: [number, number, number, number]; n: number };
+const useZones = () => useQuery({ queryKey: ["watch-zones"], queryFn: () => api<Zone[]>("/safety/watch-zones") });
 
 const DAYS = [7, 30, 90];
 
@@ -55,6 +59,7 @@ export function SafetyPage() {
   const [level, setLevel] = useState<1 | 2>(1);
   const [days, setDays] = useState(30);
   const [areaId, setAreaId] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
 
   const layer = useQuery({
     queryKey: ["safety-danger", level, days],
@@ -85,21 +90,22 @@ export function SafetyPage() {
             </div>
           }
         >
-          {layer.error ? <ErrorBox error={layer.error} /> : <SafetyMap data={layer.data} onPick={setAreaId} />}
+          {layer.error ? <ErrorBox error={layer.error} /> : <SafetyMap data={layer.data} onPick={setAreaId} focus={focus} />}
           <p className="mt-2 text-xs text-slate-400">{t("safety.layerNote")}</p>
         </Panel>
         {areaId != null && <TripSummary areaId={areaId} onPick={setAreaId} />}
       </div>
       <div className="flex flex-col gap-3">
         <TripSearch onPick={setAreaId} />
-        <WatchZones />
+        <WatchZones onFocus={(bbox) => setFocus((f) => ({ bbox, n: (f?.n ?? 0) + 1 }))} />
       </div>
     </div>
   );
 }
 
-function SafetyMap({ data, onPick }: { data: FeatureCollection | undefined; onPick: (id: number) => void }) {
+function SafetyMap({ data, onPick, focus }: { data: FeatureCollection | undefined; onPick: (id: number) => void; focus: Focus | null }) {
   const { t } = useTranslation();
+  const zones = useZones();
   const boundaries = useBoundaries();
   const loc = useLocalized();
   const withBase = useBasemap().data;
@@ -146,6 +152,20 @@ function SafetyMap({ data, onPick }: { data: FeatureCollection | undefined; onPi
         },
       }, before);
       map.addLayer({ id: "danger-line", type: "line", source: "danger", paint: { "line-color": "#991b1b", "line-width": 0.7 } }, before);
+      // the user's own watch zones, over the danger layer so they are visible where it is coloured too
+      map.addSource("zones", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: "zone-fill",
+        type: "fill",
+        source: "zones",
+        paint: { "fill-color": "#2563eb", "fill-opacity": ["case", ["get", "active"], 0.12, 0.04] },
+      });
+      map.addLayer({
+        id: "zone-line",
+        type: "line",
+        source: "zones",
+        paint: { "line-color": "#1d4ed8", "line-width": 2, "line-dasharray": [2, 1.5], "line-opacity": ["case", ["get", "active"], 1, 0.4] },
+      });
       const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
       map.on("mousemove", "danger-fill", (e: MapLayerMouseEvent) => {
         const p = e.features?.[0]?.properties;
@@ -187,6 +207,20 @@ function SafetyMap({ data, onPick }: { data: FeatureCollection | undefined; onPi
   useEffect(() => {
     if (ready) (mapRef.current?.getSource("danger") as GeoJSONSource | undefined)?.setData(data ?? { type: "FeatureCollection", features: [] });
   }, [ready, data]);
+  useEffect(() => {
+    if (!ready) return;
+    (mapRef.current?.getSource("zones") as GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: (zones.data ?? [])
+        .filter((z) => z.geometry)
+        .map((z) => ({ type: "Feature", properties: { id: z.id, name: z.name, active: z.is_active }, geometry: z.geometry! })),
+    });
+  }, [ready, zones.data]);
+  useEffect(() => {
+    if (!ready || !focus) return;
+    const [w, s, e, n] = focus.bbox;
+    mapRef.current?.fitBounds([[w, s], [e, n]], { padding: 60, maxZoom: 9 });
+  }, [ready, focus]);
 
   if (failed) return <p className="text-sm text-amber-300">{t("map.webglError")}</p>;
   return (
@@ -205,6 +239,10 @@ function SafetyMap({ data, onPick }: { data: FeatureCollection | undefined; onPi
           </span>
         ))}
         <span className="text-slate-500">{t("safety.legend")}</span>
+        <span className="ml-2 inline-flex items-center gap-1">
+          <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#1d4ed8]" />
+          {t("safety.zoneLegend")}
+        </span>
       </div>
     </div>
   );
@@ -390,10 +428,10 @@ function ActiveToggle({ zone, onChange }: { zone: Zone; onChange: (v: boolean) =
   );
 }
 
-function WatchZones() {
+function WatchZones({ onFocus }: { onFocus: (bbox: [number, number, number, number]) => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const zones = useQuery({ queryKey: ["watch-zones"], queryFn: () => api<Zone[]>("/safety/watch-zones") });
+  const zones = useZones();
   const refresh = () => qc.invalidateQueries({ queryKey: ["watch-zones"] });
   const patch = useMutation({
     mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) => api(`/safety/watch-zones/${id}`, { method: "PATCH", body: { is_active } }),
@@ -411,7 +449,13 @@ function WatchZones() {
           <li key={z.id} className="flex items-center gap-2">
             <ActiveToggle zone={z} onChange={(is_active) => patch.mutate({ id: z.id, is_active })} />
             <span className="flex-1">
-              {z.name}{" "}
+              {z.bbox ? (
+                <button type="button" className="text-left hover:underline" title={t("safety.showOnMap")} onClick={() => onFocus(z.bbox!)}>
+                  {z.name}
+                </button>
+              ) : (
+                z.name
+              )}{" "}
               <span className="text-xs text-slate-500">
                 · {z.area ? z.area.name : `${z.place?.name} ${z.radius_km} km`} · {t("safety.hits", { count: z.hits })}
               </span>

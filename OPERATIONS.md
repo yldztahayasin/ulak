@@ -202,3 +202,21 @@ docker compose up -d
 - Tatbikatlar: `docker compose exec api python -m app.cli history exercises` (dosyalar `histdata/tatbikat/` altında). "Multinational Military Exercises 1980–2010" aynı yılları yeniden saydığı için alınmaz.
 - Harvard Dataverse'teki tatbikat verileri (CC0/CC BY) otomatik indirilmez: site `robots.txt` isteğini bot doğrulamasıyla karşılıyor. İndirme tarayıcıdan, elle.
 - SIPRI: yazılı izin gelmeden veri alınmaz (ticari olmayan kullanımda sınır veri setinin %10'u). İzin yazısı taslağı: `docs/sipri-izin-yazisi.md`.
+
+## 13. Uydu görüntüsünden konum (isteğe bağlı, profil `satloc`)
+Kurulum (bir kez; yaklaşık 15 GB indirme, 1,3 GB dizin):
+```powershell
+docker volume create haberci_earthloc_raw; docker volume create haberci_earthloc_index
+# model + 2021 arşivi (yalnız rsync ile yayımlanıyor)
+docker run --rm -v haberci_earthloc_raw:/data alpine:3.20 sh -c 'apk add -q rsync; mkdir -p /data/database; B=rsync://vandaldata.polito.it/sf_xl/EarthLoc/data; rsync -t $B/best_trained_model.pt /data/ && rsync -rt $B/database/2021_09 $B/database/2021_10 $B/database/2021_11 /data/database/'
+# dizin: ekran kartında yaklaşık 15 dakika (işlemcide saatler); durursa aynı komut kaldığı yerden sürer
+docker build --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu126 -t haberci-satloc:index infra/satloc
+docker run --rm --user 0 -v haberci_earthloc_index:/index alpine:3.20 chown 10001 /index
+docker run --rm --gpus all --network none --shm-size 2g -v haberci_earthloc_raw:/raw:ro -v haberci_earthloc_index:/index haberci-satloc:index python index.py /raw /index
+# .env: SATLOC_URL=http://satloc:8000
+docker compose --profile satloc up -d --build satloc; docker compose up -d api worker
+```
+- `satloc` yalnız `geoml` iç ağında, dışarı çıkışı ve host portu yok, salt okunur. Sentinel-2 görüntüsünü `worker` indirir (`SafeHttpClient`; Copernicus verisi, AWS açık veri kaydı, anahtarsız). 300 MB'lık dosyanın yalnız bölgeyi kapsayan parçaları iner (yaklaşık 30 MB). `satscenes` hacminde son 20 bölge tutulur.
+- Bir arama işlemcide yaklaşık 1-3 dakika sürer; aynı bölgedeki sonraki arama daha kısadır.
+- Ağırlık dosyası `torch.load(weights_only=True)` ile açılır. SHA-256 (2026-12-21): `1a285ee3a44bbe5eca954e7d6a2e744b9a50eedf6de687d6e3b66c5c52a405b6`.
+- Atıf: "Contains modified Copernicus Sentinel data" (sayfada yazar). EarthLoc kodu MIT; arşiv görüntülerinin lisansı depoda **yazmıyor**, ticari kullanımdan önce netleştirilmeli.

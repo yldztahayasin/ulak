@@ -14,6 +14,7 @@ import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+from geoalchemy2 import Geometry
 from geoalchemy2.functions import ST_AsGeoJSON, ST_SimplifyPreserveTopology
 from sqlalchemy import Select, and_, distinct, func, or_, select, text
 from sqlalchemy.orm import Session
@@ -356,10 +357,33 @@ def validate_zone(db: Session, user_id: uuid.UUID, area_id, place_id, radius_km,
             raise SafetyError(f"at most {MAX_ZONES_PER_USER} watch zones")
 
 
+def _zone_shape(db: Session, area: GeoAdminArea | None, place: GeoPlace | None, radius_km: int | None):
+    """The zone as the user drew it, for the map: the province/district outline or the circle around the place.
+    It is the user's own chosen area, not an event location."""
+    if area is not None:
+        g = func.ST_SimplifyPreserveTopology(GeoAdminArea.geom, 0.01 if area.level == 1 else 0.003)
+        row = db.execute(
+            select(func.ST_AsGeoJSON(g, 4), func.ST_XMin(GeoAdminArea.geom), func.ST_YMin(GeoAdminArea.geom),
+                   func.ST_XMax(GeoAdminArea.geom), func.ST_YMax(GeoAdminArea.geom)).where(GeoAdminArea.id == area.id)
+        ).one_or_none()
+    elif place is not None and radius_km:
+        circle = func.ST_Buffer(func.Geography(GeoPlace.geom), radius_km * 1000, 32).cast(Geometry())
+        row = db.execute(
+            select(func.ST_AsGeoJSON(circle, 4), func.ST_XMin(circle), func.ST_YMin(circle),
+                   func.ST_XMax(circle), func.ST_YMax(circle)).where(GeoPlace.geonameid == place.geonameid)
+        ).one_or_none()
+    else:
+        return None, None
+    if not row or not row[0]:
+        return None, None
+    return json.loads(row[0]), [round(float(v), 4) for v in row[1:]]
+
+
 def zone_view(db: Session, z: WatchZone) -> dict:
     area = db.get(GeoAdminArea, z.area_id) if z.area_id else None
     place = db.get(GeoPlace, z.place_id) if z.place_id else None
     hits = db.scalar(select(func.count()).select_from(WatchZoneHit).where(WatchZoneHit.zone_id == z.id)) or 0
+    geometry, bbox = _zone_shape(db, area, place, z.radius_km)
     return {
         "id": str(z.id),
         "name": z.name,
@@ -376,6 +400,8 @@ def zone_view(db: Session, z: WatchZone) -> dict:
         "created_at": z.created_at.isoformat() if z.created_at else None,
         "last_checked_at": z.last_checked_at.isoformat() if z.last_checked_at else None,
         "hits": hits,
+        "geometry": geometry,
+        "bbox": bbox,
     }
 
 

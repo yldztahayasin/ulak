@@ -3,9 +3,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../shared/api";
 import { Badge, Button, ErrorBox, Panel } from "../../shared/ui";
+import { toMgrs } from "../../shared/mgrs";
 import { EventImage } from "./EventImage";
 
-type Candidate = {
+export type Candidate = {
   name: string;
   country_iso2: string | null;
   basis: "visible_text" | "landmark" | "article_context" | "unverified" | "exif_gps";
@@ -17,11 +18,13 @@ type Candidate = {
     name: string;
     country_iso2: string | null;
     keep_point: boolean;
+    city_point?: { lat: number; lon: number };
+    camera_point?: { lat: number; lon: number };
     admin1: { id: number; name: string } | null;
     admin2: { id: number; name: string } | null;
   } | null;
 };
-type Analysis = {
+export type Analysis = {
   id: string;
   status: "pending" | "done" | "refused" | "failed";
   model: string | null;
@@ -35,7 +38,7 @@ type Analysis = {
   decision: "approved" | "rejected" | null;
   approved_index: number | null;
 };
-type Exif = {
+export type Exif = {
   taken_at: string | null;
   timezone_known: boolean;
   camera: string | null;
@@ -70,7 +73,7 @@ const BASIS_STYLE: Record<Candidate["basis"], string> = {
 };
 
 type Upload = { id: string; filename: string | null; note: string | null; exif: Exif | null; date_check: DateCheck | null; analyses: Analysis[] };
-type Actions = { approve: (id: string, index: number) => void; reject: (id: string) => void };
+export type Actions = { approve: (id: string, index: number) => void; reject: (id: string) => void };
 
 /**
  * Place-name suggestions from a LOCAL vision model for the event's images (news images + images analysts
@@ -214,7 +217,8 @@ function UploadThumb({ eventId, imageId, blurred }: { eventId: string; imageId: 
   );
 }
 
-function AnalysisBody({ a, canReview, actions }: { a: Analysis; canReview: boolean; actions: Actions }) {
+/** `actions` absent: suggestions can be checked but not decided (image not attached to an event). */
+export function AnalysisBody({ a, canReview, actions }: { a: Analysis; canReview: boolean; actions?: Actions }) {
   const { t } = useTranslation();
   if (a.status === "pending") return <div className="text-xs text-sky-300">{t("mediaGeo.pending")}</div>;
   if (a.status === "failed") return <div className="text-xs text-rose-300">{t("mediaGeo.failed")}</div>;
@@ -247,16 +251,12 @@ function AnalysisBody({ a, canReview, actions }: { a: Analysis; canReview: boole
               <span className="font-medium text-slate-100">{c.name}</span>
               <span className="text-slate-500">“{c.evidence}”</span>
               {ok ? (
-                <span className="text-slate-300">
-                  → {c.gazetteer!.name}
-                  {[c.gazetteer!.admin2?.name, c.gazetteer!.admin1?.name, c.gazetteer!.country_iso2].filter(Boolean).map((n) => ` · ${n}`)}
-                  {c.precision ? ` (${t(`precision.${c.precision}`, c.precision)})` : ""}
-                </span>
+                <Match c={c} />
               ) : (
                 <span className="text-slate-500">→ {t(`loc.status.${c.status}`, c.status)}</span>
               )}
               {approved && <Badge className="bg-emerald-800 text-emerald-100">{t("mediaGeo.approved")}</Badge>}
-              {ok && canReview && !a.decision && (
+              {ok && canReview && actions && !a.decision && (
                 <button className="text-emerald-400 hover:underline" onClick={() => actions.approve(a.id, i)}>
                   {t("mediaGeo.approve")}
                 </button>
@@ -267,13 +267,43 @@ function AnalysisBody({ a, canReview, actions }: { a: Analysis; canReview: boole
       </ul>
       {canReview && !!a.candidates?.length && <ShadowCheck analysisId={a.id} />}
       {a.decision === "rejected" && <div className="text-xs text-slate-500">{t("mediaGeo.rejected")}</div>}
-      {canReview && !a.decision && (
+      {canReview && actions && !a.decision && (
         <button className="text-xs text-slate-400 hover:underline" onClick={() => actions.reject(a.id)}>
           {t("mediaGeo.reject")}
         </button>
       )}
       <div className="text-[10px] text-slate-600">{a.model}</div>
     </>
+  );
+}
+
+/** Where a point is known, the MGRS grid reference replaces province/district. Digits follow what the point means:
+ *  10 m for camera GPS, 1 km for a town's gazetteer point. */
+function Match({ c }: { c: Candidate }) {
+  const { t } = useTranslation();
+  const g = c.gazetteer!;
+  const point = g.camera_point ?? g.city_point;
+  if (!point) {
+    const precision = c.precision === "point" ? t("mediaGeo.point") : c.precision && t(`precision.${c.precision}`, c.precision);
+    return (
+      <span className="text-slate-300">
+        → {[g.name, g.admin2?.name, g.admin1?.name, g.country_iso2].filter(Boolean).join(" · ")}
+        {precision ? ` (${precision})` : ""}
+      </span>
+    );
+  }
+  const mgrs = toMgrs(point.lat, point.lon, g.camera_point ? 4 : 2);
+  const decimals = g.camera_point ? 6 : 4;
+  return (
+    <span className="text-slate-300" data-testid={g.camera_point ? "camera-point" : "city-point"}>
+      → {[g.name, g.country_iso2].filter(Boolean).join(" · ")}
+      {mgrs && <span className="font-mono font-medium text-slate-100"> · MGRS {mgrs}</span>}
+      <span className={g.camera_point ? "text-violet-200" : "text-amber-300"}> — {t(g.camera_point ? "mediaGeo.cameraPoint" : "mediaGeo.cityPoint")}</span>
+      <span className="text-slate-500">
+        {" "}
+        · {point.lat.toFixed(decimals)}, {point.lon.toFixed(decimals)}
+      </span>
+    </span>
   );
 }
 
@@ -382,7 +412,7 @@ function ShadowCheck({ analysisId }: { analysisId: string }) {
   );
 }
 
-function ExifLine({ exif, check }: { exif: Exif | null; check: DateCheck | null }) {
+export function ExifLine({ exif, check }: { exif: Exif | null; check: DateCheck | null }) {
   const { t } = useTranslation();
   if (!exif) return <div className="text-[11px] text-slate-600">{t("mediaGeo.exif.none")}</div>;
   return (

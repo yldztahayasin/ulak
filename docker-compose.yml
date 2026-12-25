@@ -105,6 +105,8 @@ services:
     command: ["celery", "-A", "app.workers.celery_app", "worker", "-l", "info", "-Q", "default,ingest", "--concurrency", "${CELERY_CONCURRENCY:-2}", "-n", "ingest@%h"]
     volumes:
       - mediadata:/data/media    # writes local video copies (stratos.ingest.fetch_local_videos)
+      - satscenes:/satscenes     # Sentinel-2 scenes for the satellite image search
+    networks: [default, geoml]
     depends_on:
       api:
         condition: service_healthy
@@ -152,6 +154,24 @@ services:
     volumes:
       - ./geomodels/osv5m/serve:/models:ro   # safetensors + CLIP config only; raw/ (pickle) is never mounted
     networks: [geoml]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  # ---- Satellite image search (optional): docker compose --profile satloc up -d satloc (OPERATIONS.md §13) ----
+  # Internal network only (no egress, no host port). Weights, archive and index are mounted read-only.
+  satloc:
+    build: ./infra/satloc
+    image: haberci-satloc:dev
+    profiles: ["satloc"]
+    environment:
+      SATLOC_THREADS: ${SATLOC_THREADS:-6}
+    volumes:
+      - earthloc_raw:/raw:ro
+      - earthloc_index:/index:ro
+      - satscenes:/scenes:ro
+    networks: [geoml]
+    cpus: ${SATLOC_THREADS:-6}
     read_only: true
     tmpfs: [/tmp]
     restart: unless-stopped
@@ -220,6 +240,14 @@ networks:
     internal: true   # osv5m has no route out; api / worker-ai join it to call the service
 
 volumes:
+  satscenes:
+  # filled once, outside compose (OPERATIONS.md §13)
+  earthloc_raw:
+    name: haberci_earthloc_raw
+    external: true
+  earthloc_index:
+    name: haberci_earthloc_index
+    external: true
   mediadata:
   promdata:
   grafanadata:

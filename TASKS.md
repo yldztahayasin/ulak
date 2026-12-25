@@ -187,6 +187,10 @@ Durum: `[x]` bitti + doğrulandı · `[~]` kod yazıldı, doğrulanmadı · `[ ]
 
 - [x] Açık tema, "Son dakika" bandı, lejant haritanın altında (2026-12-18)
 - [x] Görünen ad STRATOS → Haberci (2026-12-19); canlıda, tüm testler geçti
+- [x] Görsel konum önerilerinde şehir noktası (gazetteer) ve kamera GPS'inden tam çekim noktası (enlem/boylam) (2026-12-21)
+- [x] "Görselden Konum" sayfası: olaysız yükleme, GPS → MGRS, ayrı harita, olaya bağlama, 7 gün saklama (2026-12-21)
+- [x] Uydu görüntüsünden konum: şehir çevresinde Sentinel-2, bütün dünyada EarthLoc (2026-12-21)
+- [ ] Uydu aramasının doğruluğunu gerçek haber görselleriyle ölç (başka uydu, yazı/ok eklenmiş, eğik çekim)
 - [x] `media-geo-v4` görsel istemi: testler uyarlandı; canlıda gerçek fotoğrafta bitti (262 token, 171 sn)
 - [ ] 17–19 Aralık olaylarını geriye dönük eşleştir (kuru çalıştırma: 702 olayda 29 otomatik birleştirme, 865 aday; onay bekliyor). Aday sayısı yüksek: eşik 0,62 yeniden değerlendirilmeli
 - [x] `process_document(force=True)`: çeviri çakışması giderildi, aynı olay güncelleniyor (2026-12-19)

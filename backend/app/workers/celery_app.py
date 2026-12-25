@@ -26,6 +26,8 @@ celery_app.conf.update(
     enable_utc=True,
     beat_schedule={
         "worker-heartbeat": {"task": "stratos.system.heartbeat", "schedule": 60.0},
+        # Images of the image location page not attached to an event: deleted after image_geo.KEEP_DAYS.
+        "purge-image-geo": {"task": "stratos.system.purge_image_geo", "schedule": 3600.0},
         # Per-source intervals live in the DB (sources.fetch_interval_minutes); this only checks who is due.
         "ingest-dispatch-due": {"task": "stratos.ingest.dispatch_due", "schedule": 60.0},
         # Feeds the single-concurrency AI worker; queue markers prevent double-enqueueing.

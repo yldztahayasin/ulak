@@ -257,17 +257,21 @@ class SafeHttpClient:
         respect_robots: bool = True,
         rate_per_minute: int = 10,
         accept: str | None = None,
+        byte_range: tuple[int, int] | None = None,
     ) -> FetchResult:
         """Like get(), but streams the body into `sink` (a binary file) with its own size cap; the returned
         FetchResult has empty content. Same SSRF / robots.txt / rate limit / offline rules. No retries: the
-        caller retries on a later run (a half-written sink is the caller's to discard)."""
+        caller retries on a later run (a half-written sink is the caller's to discard).
+        byte_range: first and last byte wanted; the caller checks for status 206."""
         if self.settings.is_offline:
             raise OfflineModeError("STRATOS_MODE=offline: external requests are disabled")
         if params:
             url = str(httpx.URL(url, params=params))
         if respect_robots and not self.robots_allowed(url, rate_per_minute):
             raise RobotsDisallowedError(f"robots.txt disallows {redact_url(url)}")
-        return self._get_following_redirects(url, rate_per_minute, accept, max_bytes=max_bytes, sink=sink)
+        return self._get_following_redirects(
+            url, rate_per_minute, accept, max_bytes=max_bytes, sink=sink, byte_range=byte_range
+        )
 
     def robots_allowed(self, url: str, rate_per_minute: int = 10) -> bool:
         parts = urlsplit(url)
@@ -296,7 +300,13 @@ class SafeHttpClient:
         return parser
 
     def _get_following_redirects(
-        self, url: str, rate_per_minute: int, accept: str | None, max_bytes: int | None = None, sink=None
+        self,
+        url: str,
+        rate_per_minute: int,
+        accept: str | None,
+        max_bytes: int | None = None,
+        sink=None,
+        byte_range: tuple[int, int] | None = None,
     ) -> FetchResult:
         max_bytes = MAX_BYTES if max_bytes is None else max_bytes
         current = url
@@ -305,6 +315,8 @@ class SafeHttpClient:
             host = urlsplit(current).hostname or ""
             self.rate_limiter.wait(host, 60.0 / max(rate_per_minute, 1))
             headers = {"Accept": accept} if accept else {}
+            if byte_range:
+                headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
             try:
                 with self._client.stream("GET", current, headers=headers) as resp:
                     if resp.is_redirect:

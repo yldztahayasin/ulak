@@ -42,10 +42,13 @@ from app.services.ingest import store_video
 log = logging.getLogger(__name__)
 
 MAX_DOWNLOAD_BYTES = 5_000_000
+# files an analyst uploads by hand; the same limit is in main.py, nginx.conf and the pages
+UPLOAD_MAX_BYTES = 20_000_000
+UPLOAD_MAX_PIXELS = 100_000_000
 MAX_PIXELS = 40_000_000  # decompression-bomb guard (Pillow raises above 2x this)
 MIN_SIDE = 64  # smaller = tracking pixel / icon
 MAX_SIDE = 960  # stored size
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
+ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "GIF"}  # MPO: phone JPEG with extra frames; the first is used
 MAX_ATTEMPTS = 3
 ACCEPT = "image/webp,image/jpeg,image/png,image/gif;q=0.8"
 
@@ -63,7 +66,7 @@ class Encoded:
 
 def _exif_ifds(raw: bytes) -> tuple[dict, dict, dict]:
     """(IFD0, Exif IFD, GPS IFD) of already-validated bytes; empty dicts when absent or unreadable."""
-    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    Image.MAX_IMAGE_PIXELS = UPLOAD_MAX_PIXELS  # headers only, no pixels are decoded
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -85,11 +88,11 @@ def exif_gps(raw: bytes) -> tuple[float, float] | None:
     return exif_rules.gps_point(_exif_ifds(raw)[2])
 
 
-def reencode(raw: bytes) -> Encoded:
+def reencode(raw: bytes, max_bytes: int = MAX_DOWNLOAD_BYTES, max_pixels: int = MAX_PIXELS) -> Encoded:
     """Untrusted bytes -> bounded WebP. Raises ImageRejected."""
-    if len(raw) > MAX_DOWNLOAD_BYTES:
+    if len(raw) > max_bytes:
         raise ImageRejected("too large")
-    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    Image.MAX_IMAGE_PIXELS = max_pixels
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

@@ -149,6 +149,10 @@ services:
     profiles: !override
       - disabled-e2e
 
+  satloc:
+    profiles: !override
+      - disabled-e2e
+
   prometheus:
     profiles: !override
       - disabled-e2e

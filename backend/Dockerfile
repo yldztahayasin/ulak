@@ -16,9 +16,9 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
-# /data/media: named volume for local video copies; a fresh volume takes this owner from the image
+# /data/media (local video copies), /satscenes (Sentinel-2 scenes): a fresh named volume takes this owner from the image
 RUN useradd --create-home --uid 10001 stratos && chown -R stratos /app \
-    && mkdir -p /data/media/videos && chown -R stratos /data/media
+    && mkdir -p /data/media/videos /satscenes && chown -R stratos /data/media /satscenes
 USER stratos
 
 EXPOSE 8000

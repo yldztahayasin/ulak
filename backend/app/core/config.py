@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     jwt_access_ttl_minutes: int = 30
     jwt_refresh_ttl_days: int = 7
-    bootstrap_admin_email: str = "admin@stratos.local"
+    bootstrap_admin_email: str = "admin@haberci.local"
     bootstrap_admin_password: str = ""
 
     llm_provider: Literal["ollama", "openai", "anthropic", "openai_compatible"] = "ollama"
@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # optional OSV-5M country hint service (compose profile "geoml"); empty -> no hints
     osv5m_url: str = ""
     osv5m_dir: str = "/geomodels/osv5m"
+    # optional satellite image search (compose profile "satloc"); empty -> the page does not offer it
+    satloc_url: str = ""
+    satloc_scenes_dir: str = "/satscenes"  # shared with the satloc container
     embedding_model: str = "bge-m3"
     embedding_dim: int = 1024
     openai_api_key: str = ""

@@ -1,9 +1,10 @@
 {
   "app": {
-    "name": "Haberci",
+    "name": "HABERCİ",
     "tagline": "Global Strategic Analysis"
   },
   "nav": {
+    "imageGeo": "Image location",
     "dashboard": "Dashboard",
     "verification": "Verification Center",
     "sources": "Sources",
@@ -84,7 +85,14 @@
     "openEvent": "Open event",
     "new": "NEW",
     "newEvents": "{{count}} new",
-    "newNote": "Has reports received in the last {{hours}} hours."
+    "newNote": "Has reports received in the last {{hours}} hours.",
+    "layers": "Layers",
+    "countryFill": "Country density (colour)",
+    "bubbles": "Country bubbles",
+    "badges": "NEW badges",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "resetView": "World view"
   },
   "timeline": {
     "title": "Timeline",
@@ -816,7 +824,74 @@
     "delete": "Delete",
     "noZones": "No watch zones yet.",
     "hits_one": "{{count}} notification",
-    "hits_other": "{{count}} notifications"
+    "hits_other": "{{count}} notifications",
+    "zoneLegend": "my watch zone",
+    "showOnMap": "Show on map"
+  },
+  "imageGeo": {
+    "title": "Image location",
+    "help": "Upload an image: camera GPS in the file is read at once, and a local vision model suggests towns from signs and recognisable places. Without GPS the exact point cannot be known.",
+    "upload": "Upload an image",
+    "file": "Image file",
+    "note": "Note (where is it from?)",
+    "submit": "Analyse",
+    "limits": "JPEG/PNG/WebP/GIF, up to 20 MB. {{used}}/{{limit}} used today. Only you can see the image; if not attached to an event it is deleted after {{days}} days.",
+    "tooLarge": "The file is larger than 20 MB.",
+    "mine": "My uploads",
+    "empty": "You have not uploaded an image yet.",
+    "expires": "deleted on {{date}}",
+    "status": {
+      "satellite": "satellite image",
+      "pending": "running…",
+      "done": "done",
+      "failed": "failed",
+      "refused": "refused"
+    },
+    "map": "Map",
+    "mapError": "The map could not be opened (no WebGL).",
+    "legendCamera": "photo taken here (camera GPS)",
+    "legendCity": "general point of the town",
+    "noPoints": "No point to show on the map.",
+    "result": "Result",
+    "exact": "Exact point",
+    "exactHint": "This is the camera's record: where the photographer stood. It may have been edited.",
+    "exactUnknown": "Exact point unknown: the file has no readable camera GPS.",
+    "attach": "Attach to an event",
+    "attachHelp": "To put it on the map, first attach it to an event, then approve a suggestion on the event page.",
+    "attachWarning": "Once attached, everyone who can open the event sees this image and your note; this cannot be undone here.",
+    "search": "Search events (at least 3 letters)",
+    "noEvents": "No event found.",
+    "attachConfirm": "Attach to this event",
+    "delete": "Delete",
+    "deleteConfirm": "Delete permanently",
+    "openExternal": "Copy coordinates",
+    "copied": "Copied",
+    "kind": {
+      "label": "What is this image?",
+      "photo": "Ordinary photo",
+      "photoHint": "Taken from the ground or by hand",
+      "satellite": "Satellite image",
+      "satelliteHint": "Seen from straight above",
+      "submitSatellite": "Upload",
+      "asPhoto": "Analyse as an ordinary photo"
+    },
+    "sat": {
+      "help": "With a town, the image is searched in a recent Sentinel-2 scene within 10 km of it (10 m detail; very close views of 1-2 km may not be found). Without one the whole Earth is searched; that only suits wide views from space.",
+      "place": "Town or district name",
+      "noPlace": "No place with this name.",
+      "region": "Search this area",
+      "world": "Search the whole Earth",
+      "worldHint": "For images showing an area wider than about 70 km",
+      "pending": "Searching… (may take a few minutes)",
+      "failed": "The search could not run: {{error}}",
+      "notFound": "Not found: the image could not be laid over any place.",
+      "inPlace": "{{place}} and {{km}} km around it",
+      "inWorld": "Whole Earth",
+      "match": "centre of the area, {{inliers}} shared points",
+      "check": "This is a candidate; accuracy on news images has not been measured. Compare the overlaid image on the map by eye.",
+      "legend": "area shown in the image",
+      "credit": "Contains modified Copernicus Sentinel data. World search: EarthLoc (2021 archive)."
+    }
   },
   "mediaGeo": {
     "title": "Location suggestions from images",
@@ -837,6 +912,9 @@
       "unverified": "unverified",
       "exif_gps": "camera GPS"
     },
+    "cameraPoint": "photo taken here (camera GPS)",
+    "cityPoint": "general point of the town (where the photo was taken is unknown)",
+    "point": "point",
     "approve": "Approve",
     "approved": "approved",
     "reject": "Reject suggestions",
