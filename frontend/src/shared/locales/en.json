@@ -794,7 +794,6 @@
     "cityNote": "Coordinate of the populated place, not the exact spot."
   },
   "safety": {
-    "disclaimer": "This page counts REPORTED security-related events (conflict, humanitarian crisis, military exercise) per province/district. It is not a probability, a risk score or official travel advice; always check official advisories before travelling. Positions of forces and launch points are never shown; conflict events of the last 30 days are counted only per province/district.",
     "disclaimerShort": "Counts of reported events; not a probability or official advice.",
     "layerTitle": "Security-related event density",
     "layerNote": "Colour: number of conflict, humanitarian-crisis and exercise events reported in that province/district in the period. A meeting or aid conference can count too; click an area for details.",

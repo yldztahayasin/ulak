@@ -81,9 +81,6 @@ export function SafetyPage() {
   return (
     <div className="grid gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="rounded border border-amber-800/70 bg-amber-950/30 px-3 py-2 text-xs leading-5 text-amber-200">
-          {t("safety.disclaimer")}
-        </div>
         <Panel
           title={t("safety.layerTitle")}
           actions={

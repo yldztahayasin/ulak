@@ -794,7 +794,6 @@
     "cityNote": "Yerleşimin koordinatı; olayın tam noktası değil."
   },
   "safety": {
-    "disclaimer": "Bu sayfa haberlerde bildirilen güvenlikle ilgili olayları (çatışma, insani kriz, askerî tatbikat) il/ilçe düzeyinde sayar. Bir olasılık, risk puanı ya da resmî seyahat tavsiyesi değildir; seyahat öncesi resmî uyarıları (ör. T.C. Dışişleri Bakanlığı) mutlaka kontrol edin. Kuvvet konumları ve atış noktaları hiçbir zaman gösterilmez; son 30 günün çatışma olayları yalnız il/ilçe olarak sayılır.",
     "disclaimerShort": "Sayılar bildirilen olaylardır; olasılık ya da resmî tavsiye değildir.",
     "layerTitle": "Güvenlikle ilgili olay yoğunluğu",
     "layerNote": "Renk: seçilen dönemde o il/ilçede yeri bildirilen çatışma, insani kriz ve tatbikat olayı sayısı. Bir toplantı ya da yardım konferansı da sayılabilir; ayrıntı için alana tıklayın.",

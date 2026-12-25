@@ -352,12 +352,6 @@ test("safety page: area layer and trip check from our own API (read only)", asyn
   expect(layer.ok()).toBeTruthy();
 
   await expect(
-    page.getByText(
-      /olasılık, risk puanı ya da resmî seyahat tavsiyesi değildir/
-    )
-  ).toBeVisible();
-
-  await expect(
     page.getByTestId("safety-map")
   ).toBeVisible();
 
