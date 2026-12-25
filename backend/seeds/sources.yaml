@@ -24,7 +24,7 @@
   source_type: dataset
   access_method: rest_api
   connector: gdelt_doc
-  fetch_interval_minutes: 60
+  fetch_interval_minutes: 180  # long interval: the API answered HTTP 429 persistently at 60 min (2026-12-17)
   rate_limit_per_minute: 6
   config:
     query: '("defense agreement" OR "defence agreement" OR "military exercise" OR "defense cooperation" OR "arms deal")'
@@ -32,7 +32,7 @@
     max_records: 100
   license: "GDELT: open, unlimited use with citation of The GDELT Project"
   terms_url: https://www.gdeltproject.org/about.html#termsofuse
-  status: inactive  # API returned HTTP 429 persistently on 2026-12-17; enable after a successful manual test
+  status: inactive  # HTTP 429 on 2026-12-17 and again on 2026-12-25 with this query ("limit requests to one every 5 seconds"; IP-level throttling)
 
 - slug: un_news_peace_security
   name: UN News — Peace and Security
@@ -197,7 +197,7 @@
 - {slug: tr_ssb, name: Savunma Sanayii Başkanlığı, url: https://www.ssb.gov.tr, source_type: government, access_method: scrape,
    connector: ssb_web, country_iso2: TR, language: tr, is_primary_source: true, status: inactive}
 - {slug: csis, name: CSIS — Analysis, url: https://www.csis.org, source_type: think_tank, access_method: rss, connector: rss,
-   feed_url: https://www.csis.org/analysis/feed, country_iso2: US, language: en, status: inactive}  # HTTP 403 to bots
+   feed_url: https://www.csis.org/rss.xml, country_iso2: US, language: en, status: active}  # 2026-12-25: old /analysis/feed 404; /rss.xml works
 - {slug: reuters, name: Reuters, url: https://www.reuters.com, source_type: news_agency, access_method: rest_api,
    connector: reuters_api, requires_credentials: true, credential_env_var: REUTERS_API_KEY, parent_agency: reuters,
    license: "Commercial licence required", status: missing_credentials}
@@ -385,8 +385,10 @@
   language: en
   fetch_interval_minutes: 60
   is_primary_source: true
+  config:
+    inactive_reason: HTTP 403 to automated clients (since 2026-12-20)
   license: Publisher content; headline+summary+link via public RSS; review terms
-  status: active
+  status: inactive
 - slug: voicels
   name: VoiceLS (Sahil Güvenlik)
   url: https://www.voicels.gr

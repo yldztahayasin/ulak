@@ -1,6 +1,16 @@
 # Changelog
 - Görsel konum önerilerinde içerik elemesi kaldırıldı: askerî birlik/teçhizat/atış/tesis görünen fotoğraflar artık reddedilmiyor; adaylar üretiliyor ve GPS noktası tam koordinat adayı olarak saklanıyor. `screen()` her zaman kabul eder, `facility_cap` kullanılmıyor. Prompt `media-geo-v5`.
 ## [Unreleased] — 2026-12-17
+### Added (güvenlik sayfası YZ bölge özeti) — 2026-12-25
+- Seyahat kontrolü panelinde "YZ özeti": o il/ilçede son 90 günde listelenen haberlerin birkaç cümlelik özeti; her cümle köşeli parantezle kaynak olaylara bağlanır. Risk değerlendirmesi ya da tavsiye değildir; hüküm veren, kaynak göstermeyen ya da kanıtta olmayan sayı kullanan cümleler atılır (AI_PIPELINE.md). Prompt `area-sum-v2`.
+- `GET|POST /safety/areas/{id}/summary` (POST: `assistant:use`), görev `stratos.assistant.summarize_area`, tablo `area_summaries` (migration `0030`).
+
+### Changed (güvenlik haritası, ana sayfa haritası, kaynaklar) — 2026-12-25
+- Güvenlik haritası izleme bölgelerini çizer (il/ilçe sınırı ya da yarıçap çemberi); listede bölge adına tıklayınca harita oraya gider. İzleme bölgesi yanıtına `geometry` ve `bbox` eklendi.
+- Ana sayfa haritası: katman paneli (tarayıcıda hatırlanır; ülke baloncukları ve bağlantılar varsayılan kapalı), tam ekran, dünya görünümü.
+- Kaynaklar: CSIS yeni besleme adresiyle (`/rss.xml`) aktif; Hellenic Navy pasif (2026-12-20'den beri 403); GDELT DOC denendi, asıl sorguyla yine HTTP 429 verdi, pasif kaldı (çekim aralığı 180 dk).
+- Ön yüz `UI_BIND_ADDR` ile yerel ağa açılabilir (varsayılan 127.0.0.1); `scripts/start.ps1` yığını başlatır, gerekirse güvenlik duvarı kuralı ekler.
+
 ### Fixed (görsel yükleme sınırı) — 2026-12-21
 - Sayfada 20 MB yazdığı hâlde 2 MB üstü görseller reddediliyordu ("Request Entity Too Large"). Görselden Konum ve olay sayfası yüklemelerinde sınır nginx, API ve işleme adımında 20 MB / 100 megapiksel oldu; diğer uçlar 2 MB kaldı. 40 megapikselden büyük fotoğraflarda kamera GPS'i artık okunuyor. Telefonların çok kareli JPEG'i (MPO) kabul ediliyor; ilk kare kullanılır.
 

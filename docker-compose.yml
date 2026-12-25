@@ -135,7 +135,7 @@ services:
     volumes:
       - ./basemap:/srv/basemap:ro  # optional world basemap (OPERATIONS.md §9); absent -> boundary-only maps
     ports:
-      - "127.0.0.1:${UI_HOST_PORT:-8090}:80"
+      - "${UI_BIND_ADDR:-127.0.0.1}:${UI_HOST_PORT:-8090}:80"
     depends_on:
       api:
         condition: service_healthy

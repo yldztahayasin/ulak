@@ -53,6 +53,7 @@ export interface EventListItem {
   subcategory_id: number | null;
   status: string;
   event_date: string | null;
+  event_date_precision?: string | null; // day | month | year: a year-only date is stored as 1 January
   published_at: string | null;
   location_precision: string;
   source_count: number;
@@ -94,7 +95,6 @@ export interface Criterion {
 }
 
 export interface EventDetail extends EventListItem {
-  event_date_precision: string | null;
   summary_tr: string | null;
   summary_en: string | null;
   keywords: string[] | null;

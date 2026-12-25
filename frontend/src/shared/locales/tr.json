@@ -110,7 +110,10 @@
     "sources": "{{count}} kaynak",
     "independent": "{{count}} bağımsız",
     "noDate": "tarih yok",
-    "contradiction": "çelişki"
+    "contradiction": "çelişki",
+    "reported": "Haber",
+    "happened": "Olay",
+    "datesHint": "Haber: olayla ilgili ilk haberin kaynakta yayımlandığı zaman (liste buna göre sıralanır). Olay: haberde geçen olay tarihi; yalnız farklıysa gösterilir."
   },
   "verification": {
     "unverified": "Doğrulanmamış",
@@ -826,7 +829,24 @@
     "hits_one": "{{count}} bildirim",
     "hits_other": "{{count}} bildirim",
     "zoneLegend": "izleme bölgem",
-    "showOnMap": "Haritada göster"
+    "showOnMap": "Haritada göster",
+    "aiTitle": "YZ özeti",
+    "aiMake": "YZ özeti oluştur",
+    "aiRefresh": "Yenile",
+    "aiPending": "Özet hazırlanıyor… Yerel model kullanılıyor, yarım dakika kadar sürebilir.",
+    "aiOutdated": "listede yeni haber var; özet güncel değil",
+    "aiNone": "Bu bölge için henüz YZ özeti yok.",
+    "aiNoEvents": "Özetlenecek haber yok.",
+    "aiNote": "Yalnız aşağıda listelenen haberlere dayanır; risk değerlendirmesi veya seyahat tavsiyesi değildir. Hatalı olabilir: köşeli parantezdeki olaylara bakın.",
+    "aiError": {
+      "no_events": "Özetlenecek haber yok.",
+      "no_model": "Etkin bir YZ modeli yok.",
+      "daily_limit": "YZ modelinin günlük sınırı doldu; yarın tekrar deneyin.",
+      "model_unreachable": "YZ modeline ulaşılamadı (Ollama çalışıyor mu?).",
+      "model_error": "YZ modeli hata verdi.",
+      "unsupported_answer": "Modelin yanıtı kuralları karşılamadı (kaynak göstermeyen ya da hüküm veren cümleler); özet yayımlanmadı.",
+      "other": "Özet oluşturulamadı."
+    }
   },
   "imageGeo": {
     "title": "Görselden Konum",

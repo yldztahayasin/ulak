@@ -79,14 +79,14 @@ function Shell({ onLogout }: { onLogout: () => void }) {
     cx(
       "rounded px-2 py-1",
       isActive
-        ? "bg-slate-800 text-sky-300"
-        : "text-slate-300 hover:bg-slate-800/60",
+        ? "bg-slate-800 text-red-400"
+        : "text-slate-300 hover:bg-slate-800/60 hover:text-red-400",
     );
   return (
     <div className="flex h-full flex-col">
       <nav className="flex items-center gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2 text-sm">
-        <span className="flex items-center gap-1.5 text-lg leading-none font-black tracking-[0.18em] text-sky-400">
-          <span aria-hidden className="h-5 w-1.5 rounded-sm bg-sky-500" />
+        <span className="flex items-center gap-1.5 text-lg leading-none font-black tracking-[0.18em] text-red-400">
+          <span aria-hidden className="h-5 w-1.5 rounded-sm bg-red-500" />
           {t("app.name")}
         </span>
         <NavLink to="/" end className={link}>
@@ -153,8 +153,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             <button
               key={l}
               className={cx(
-                "btn-ghost uppercase",
-                i18n.language === l && "text-sky-300",
+                "btn-ghost uppercase text-red-400 hover:text-red-300",
+                i18n.language === l && "bg-slate-800 font-semibold",
               )}
               onClick={() => setLanguage(l)}
             >

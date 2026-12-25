@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import DbSession, require_permission
-from app.models import User, WatchZone
-from app.services import safety
+from app.models import GeoAdminArea, User, WatchZone
+from app.services import area_summaries, safety
 
 router = APIRouter(tags=["safety"])
 Reader = Annotated[User, Depends(require_permission("events:read"))]
@@ -38,6 +38,31 @@ def area(area_id: int, db: DbSession, user: Reader, days: Days = 90) -> dict:
     if out is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown area")
     return out
+
+
+def _known_area(db, area_id: int) -> None:
+    if db.get(GeoAdminArea, area_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown area")
+
+
+@router.get("/safety/areas/{area_id}/summary")
+def area_ai_summary(area_id: int, db: DbSession, user: Reader) -> dict:
+    """The AI summary of the listed reports (last 90 days), if one was made. A restatement, not a risk assessment."""
+    _known_area(db, area_id)
+    return area_summaries.read(db, area_id)
+
+
+@router.post("/safety/areas/{area_id}/summary", status_code=status.HTTP_202_ACCEPTED)
+def request_area_ai_summary(
+    area_id: int, db: DbSession, user: Annotated[User, Depends(require_permission("assistant:use"))]
+) -> dict:
+    """Made on the AI worker (one or two model calls); the client polls the GET above."""
+    from app.workers.tasks import summarize_area
+
+    _known_area(db, area_id)
+    if not area_summaries.read(db, area_id)["pending"]:
+        summarize_area.delay(str(area_summaries.request(db, area_id, user.id).id))
+    return area_summaries.read(db, area_id)
 
 
 class ZoneIn(BaseModel):

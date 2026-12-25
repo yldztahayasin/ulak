@@ -237,6 +237,28 @@ class CountryAssessment(UUIDPk, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AreaSummary(UUIDPk, Base):
+    """AI summary of the reports in one province/district (services/area_summaries.py). A row per run; the latest
+    finished one is shown. Derived from public reports only; `requested_by` is the only personal field."""
+
+    __tablename__ = "area_summaries"
+    __table_args__ = (Index("ix_area_summaries_area", "area_id", "days", "created_at"),)
+    area_id: Mapped[int] = mapped_column(ForeignKey("geo_admin_areas.id", ondelete="CASCADE"))
+    days: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20))  # queued | running | done | failed
+    content: Mapped[dict | None] = mapped_column(JSONB)  # {"sentences": [{"text", "refs"}]} after ai/area_summary.check
+    evidence: Mapped[list | None] = mapped_column(JSONB)  # the numbered evidence as given to the model
+    evidence_hash: Mapped[str | None] = mapped_column(String(64))
+    model_version: Mapped[str | None] = mapped_column(String(120))
+    prompt_version: Mapped[str | None] = mapped_column(String(40))
+    error: Mapped[str | None] = mapped_column(String(60))
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Translation(UUIDPk, Base):
     """Machine/human translations kept separate from original text."""
 

@@ -220,6 +220,26 @@ def assess_countries(assessment_id: str) -> str:
             raise
 
 
+@celery_app.task(name="stratos.assistant.summarize_area")
+def summarize_area(summary_id: str) -> str:
+    """Safety page AI summary, asked for by a person: on the `assistant` queue, ahead of batch work."""
+    from app.models import AreaSummary
+    from app.services import area_summaries, pipeline
+
+    with get_sessionmaker()() as db:
+        row = db.get(AreaSummary, uuid.UUID(summary_id))
+        if row is None or row.status != "queued":
+            return "skipped"
+        try:
+            return area_summaries.make(db, row, pipeline.chat_providers)
+        except Exception:
+            db.rollback()
+            row = db.get(AreaSummary, uuid.UUID(summary_id))
+            row.status, row.error = "failed", "internal"
+            db.commit()
+            raise
+
+
 @celery_app.task(name="stratos.ai.refresh_assessments")
 def refresh_assessments() -> dict:
     from app.services import assessments, pipeline

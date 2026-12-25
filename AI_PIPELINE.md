@@ -126,6 +126,13 @@ Varsayılan: **qwen3:8b**, yedek **qwen2.5:7b**, temperature 0, num_ctx 8192. Y�
 ### EXIF ve kamera GPS (2026-12-18)
 
 
+## Güvenlik sayfası bölge özeti (`area-sum-v2`, 2026-12-25)
+- Seyahat kontrolünde (il/ilçe) "YZ özeti oluştur": son 90 günde o alanda listelenen haberlerin 2–5 cümlelik yeniden anlatımı. Kişi ister (`assistant:use`), `assistant` kuyruğunda yapılır, `area_summaries`'e yazılır; liste değişince "güncel değil" işaretlenir.
+- Girdi yalnız sayfanın gösterdiği liste (`safety.area_summary`): C = sistemin saydığı toplamlar, E1… = olaylar (tarih, tür, kaynağın kullandığı yer adı, başlık, doğrulama durumu). Koordinat yok.
+- Elenen cümle (`ai/area_summary.check`): geçerli kanıt numarası yok; güvenlik hükmü / risk / tavsiye / tahmin kalıbı ("güvenli", "tehlikeli", "kaçının", "bekleniyor"…; "güvenlikle ilgili" hariç); dayandığı kanıtta olmayan sayı (tarihten yalnız yıl ve gün sayılır, ay sayısı değil). Cümle içine yazılan "[E3]" işaretleri silinir. Hiç cümle kalmazsa ikinci deneme reddin nedeniyle yapılır, yine kalmazsa özet yayımlanmaz (`unsupported_answer`).
+- v2: canlı Kiev örneğinde "Rusya savaşı sonlandırırsa istifaya hazır" başlığı "istifa açıklaması"na kısaltıldı; istem koşul ve niteleyicileri korumayı söyler.
+- Denetlenmeyen: cümlenin kanıtı doğru özetleyip özetlemediği (yalnız numara ve sayı denetlenir). Kalıp listesi Türkçe/İngilizce; başka dilde hüküm cümlesi kaçabilir.
+
 ## Ülke çifti değerlendirmesi (`assess-v3`, 2026-12-19)
 - v3: yalnız Rusya'yı kapsayan 2017–2018 tatbikat seti başka çiftlere "kayıt yok" diye veriliyordu; İsrail–Türkiye'de "iş birliği askıda" yanlış çıkarımına yol açtı. İstem: kayıt yokluğundan sonuç çıkarma, iddiayı iddia olarak yaz, beklenti öteki ülkeye yönelik olsun.
 - v2: model kanıt numarasını cümle içine de yazınca ("[G3]") sayı denetimi doğru cümleleri eliyordu; işaretler artık sayı sayılmaz ve metinden çıkarılır. İkinci deneme reddin nedenini modele söyler (sıcaklık 0'da aynı soru aynı yanıtı veriyordu).

@@ -129,7 +129,7 @@ export function EventPage() {
         <Panel>
           <div className="grid grid-cols-2 gap-3 p-3">
             <Field label={t("detail.eventDate")}>
-              {e.event_date ? `${loc.date(e.event_date)}${e.event_date_precision && e.event_date_precision !== "day" ? ` (${e.event_date_precision})` : ""}` : "—"}
+              {e.event_date ? loc.eventDate(e.event_date, e.event_date_precision) : "—"}
               {e.provenance?.event_date_year_inferred === true && <div className="text-[11px] text-amber-400">{t("detail.yearInferred")}</div>}
             </Field>
             <Field label={t("detail.published")}>{loc.date(e.published_at)}</Field>

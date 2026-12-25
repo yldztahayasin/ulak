@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Son güncelleme: 2026-12-19 · Aktif aşama: **Phase 11 tamamlandı — ROADMAP'teki 11 aşama bitti.** Açık işler: TASKS.md'deki işaretsiz maddeler
+Son güncelleme: 2026-12-25 · Aktif aşama: **Phase 11 tamamlandı — ROADMAP'teki 11 aşama bitti.** Açık işler: TASKS.md'deki işaretsiz maddeler
 
 Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikler (`stratos` compose projesi, DB, `STRATOS_*`) aynı kaldı.
 
@@ -28,6 +28,9 @@ Projenin adı 2026-12-19'da STRATOS'tan **Haberci**'ye değişti; teknik kimlikl
 | Ulusal göstergeler (Dünya Bankası WDI, CC BY 4.0; özgün kaynak SIPRI/BM/IISS) | ✅ 125–215 ülke | canlı çekildi 2026-12-17 |
 | YZ asistanı (hibrit arama + atıflı, alıntı/sayı denetimli yanıt) | ✅ | canlı soru + injection denemesi, integration testli |
 | Bilgi grafiği (ülke / kuruluş / olay); adım adım açılan harita, iki taraf, dönem | ✅ | unit + integration + E2E, ekran kontrolü |
+| Güvenlik sayfası: izleme bölgeleri haritada; YZ bölge özeti (`area-sum-v2`, kaynaklı cümleler, hüküm/tavsiye elenir) | ✅ 2026-12-25 | unit + integration; canlı Ankara/Kiev, 0 cümle elendi |
+| Ana sayfa haritası katman paneli + tam ekran; olay listesinde haber/olay tarihi ayrı | ✅ 2026-12-25 | dashboard E2E 11/11 |
+| Ön yüz yerel ağdan (`UI_BIND_ADDR`, :8092), `scripts/start.ps1` (oturum açılışında) | ⚠️ 2026-12-25 | güvenlik duvarı kuralı script'ten eklenemedi; yönetici elle eklemeli |
 | Raporlar (7 biçim), zamanlanmış raporlar, kayıtlı filtre aboneliği, uygulama içi bildirim | ✅ | integration testli, canlı rapor |
 | Güvenlik sertleştirme: okuma auth'u, giriş sınırı, gövde sınırı, başlıklar, üretim denetimi | ✅ | unit + integration testli; canlı: katalog auth'suz 401 |
 | Offline ağ koruması (audit hook, API + worker) | ✅ | kabul testi + canlı imajda: DNS/genel IP reddedildi, db/redis/Ollama erişilebilir |

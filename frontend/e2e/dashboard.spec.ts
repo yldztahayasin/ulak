@@ -54,6 +54,12 @@ test("map layers start uncluttered, are remembered, and the map goes fullscreen"
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
+test("event rows show the report time the list is sorted by", async ({ page }) => {
+  await requireEvents(page);
+  const first = page.getByTestId("event-dates").first();
+  await expect(first).toContainText(/Haber: \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
+});
+
 test("breaking ticker scrolls the latest events and links to them", async ({ page }) => {
   await requireEvents(page);
   // reduced motion: the band stands still (scrolls by hand), so the link is stable to click

@@ -110,7 +110,10 @@
     "sources": "{{count}} sources",
     "independent": "{{count}} independent",
     "noDate": "no date",
-    "contradiction": "contradiction"
+    "contradiction": "contradiction",
+    "reported": "Report",
+    "happened": "Event",
+    "datesHint": "Report: when the first report on the event was published by its source (the list is sorted by this). Event: the date of the event given in the reports; shown only when different."
   },
   "verification": {
     "unverified": "Unverified",
@@ -826,7 +829,24 @@
     "hits_one": "{{count}} notification",
     "hits_other": "{{count}} notifications",
     "zoneLegend": "my watch zone",
-    "showOnMap": "Show on map"
+    "showOnMap": "Show on map",
+    "aiTitle": "AI summary",
+    "aiMake": "Make AI summary",
+    "aiRefresh": "Refresh",
+    "aiPending": "Making the summary… It uses the local model and may take about half a minute.",
+    "aiOutdated": "new reports in the list; the summary is not current",
+    "aiNone": "No AI summary for this area yet.",
+    "aiNoEvents": "No reports to summarise.",
+    "aiNote": "Rests only on the reports listed below; not a risk assessment or travel advice. It may be wrong: check the events in brackets.",
+    "aiError": {
+      "no_events": "No reports to summarise.",
+      "no_model": "No active AI model.",
+      "daily_limit": "The AI model's daily limit is used up; try again tomorrow.",
+      "model_unreachable": "The AI model could not be reached (is Ollama running?).",
+      "model_error": "The AI model returned an error.",
+      "unsupported_answer": "The model's answer did not meet the rules (sentences without a source or with a judgement); no summary was published.",
+      "other": "The summary could not be made."
+    }
   },
   "imageGeo": {
     "title": "Image location",

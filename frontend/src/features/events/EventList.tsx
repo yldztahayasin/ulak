@@ -21,13 +21,19 @@ export function EventRow({ e, extra }: { e: EventListItem; extra?: React.ReactNo
     const m = new Map((countries.data ?? []).map((c) => [c.iso2, loc.name(c)]));
     return e.countries.map((c) => m.get(c.country_iso2) ?? c.country_iso2);
   }, [countries.data, e.countries, loc]);
+  // the list is sorted by the first report's time, so that is always shown; the event's own date only if it differs
+  const happenedElse =
+    e.event_date && (e.event_date_precision !== "day" || !e.published_at || e.event_date !== e.published_at.slice(0, 10));
   return (
     <Link to={`/events/${e.id}`} className="block border-b border-slate-800/80 px-3 py-2.5 hover:bg-slate-800/40">
       <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-500">
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(cat?.id, cat?.color) }} />
         <span>{cat ? loc.name(cat) : t("common.unknown")}</span>
         <span>·</span>
-        <span>{e.event_date ? loc.date(e.event_date) : `${t("events.noDate")} (${loc.date(e.published_at)})`}</span>
+        <span title={t("events.datesHint")} data-testid="event-dates">
+          {e.published_at ? `${t("events.reported")}: ${loc.dateTime(e.published_at)}` : t("events.noDate")}
+          {happenedElse ? ` · ${t("events.happened")}: ${loc.eventDate(e.event_date, e.event_date_precision)}` : ""}
+        </span>
         <span className="ml-auto flex items-center gap-1">
           <DemoBadge origin={e.data_origin} />
           <VerificationBadge status={e.verification_status} />

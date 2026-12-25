@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { firstLabelLayer, mapStyle, useBasemap } from "../features/map/basemap";
 import { api } from "../shared/api";
-import { useBoundaries, useCategories } from "../shared/hooks";
+import { useBoundaries, useCan, useCategories } from "../shared/hooks";
 import { useLocalized } from "../shared/i18n";
 import { Badge, Button, ErrorBox, Loading, Panel } from "../shared/ui";
 
@@ -49,6 +49,18 @@ type Focus = { bbox: [number, number, number, number]; n: number };
 const useZones = () => useQuery({ queryKey: ["watch-zones"], queryFn: () => api<Zone[]>("/safety/watch-zones") });
 
 const DAYS = [7, 30, 90];
+
+type AiSummary = {
+  pending: boolean;
+  error: string | null;
+  outdated: boolean;
+  summary: {
+    id: string;
+    sentences: { text: string; refs: string[]; event_ids: string[] }[];
+    model_version: string | null;
+    created_at: string | null;
+  } | null;
+};
 
 /**
  * Personal safety view: where security-related events (conflict, humanitarian crisis, exercises) were REPORTED,
@@ -257,6 +269,71 @@ function useCategoryName() {
   };
 }
 
+/** AI restatement of the listed reports (app/ai/area_summary.py). Every sentence links back to its events. */
+function AreaAiSummary({ areaId, eventIds }: { areaId: number; eventIds: string[] }) {
+  const { t, i18n } = useTranslation();
+  const canAsk = useCan("assistant:use");
+  const qc = useQueryClient();
+  const key = ["safety-area-summary", areaId];
+  const url = `/safety/areas/${areaId}/summary`;
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => api<AiSummary>(url),
+    refetchInterval: (query) => (query.state.data?.pending ? 3000 : false),
+  });
+  const ask = useMutation({
+    mutationFn: () => api<AiSummary>(url, { method: "POST" }),
+    onSuccess: (d) => qc.setQueryData(key, d),
+  });
+  const d = q.data;
+  const busy = d?.pending || ask.isPending;
+  const button = (label: string) =>
+    canAsk && eventIds.length > 0 && !busy ? (
+      <Button onClick={() => ask.mutate()}>{label}</Button>
+    ) : null;
+  return (
+    <section className="mb-3 rounded border border-sky-900/60 bg-sky-950/20 p-2" data-testid="area-ai-summary">
+      <div className="mb-1 flex items-center gap-2">
+        <h3 className="flex-1 text-xs font-semibold uppercase text-sky-300">{t("safety.aiTitle")}</h3>
+        {d?.summary && (d.outdated || d.error) ? button(t("safety.aiRefresh")) : null}
+      </div>
+      {q.error && <ErrorBox error={q.error} />}
+      {ask.error && <ErrorBox error={ask.error} />}
+      {d?.summary ? (
+        <>
+          <ul className="space-y-1 text-sm leading-6 text-slate-100">
+            {d.summary.sentences.map((s, i) => (
+              <li key={i}>
+                {s.text}
+                {s.event_ids.map((id) => {
+                  const n = eventIds.indexOf(id);
+                  return (
+                    <Link key={id} to={`/events/${id}`} className="ml-1 align-super text-[10px] text-sky-400 hover:underline">
+                      [{n >= 0 ? n + 1 : "↗"}]
+                    </Link>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {d.summary.model_version}
+            {d.summary.created_at ? ` · ${new Date(d.summary.created_at).toLocaleString(i18n.language)}` : ""}
+            {d.outdated ? ` · ${t("safety.aiOutdated")}` : ""}
+          </p>
+        </>
+      ) : busy ? null : eventIds.length === 0 ? (
+        <p className="text-xs text-slate-400">{t("safety.aiNoEvents")}</p>
+      ) : (
+        button(t("safety.aiMake")) ?? <p className="text-xs text-slate-400">{t("safety.aiNone")}</p>
+      )}
+      {busy && <p className="text-xs text-sky-300">{t("safety.aiPending")}</p>}
+      {d?.error && !busy && <p className="text-xs text-amber-300">{t(`safety.aiError.${d.error}`, t("safety.aiError.other"))}</p>}
+      <p className="mt-1 text-[11px] text-slate-500">{t("safety.aiNote")}</p>
+    </section>
+  );
+}
+
 function TripSummary({ areaId, onPick }: { areaId: number; onPick: (id: number) => void }) {
   const { t } = useTranslation();
   const loc = useLocalized();
@@ -299,6 +376,7 @@ function TripSummary({ areaId, onPick }: { areaId: number; onPick: (id: number) 
           ))}
         </div>
       )}
+      <AreaAiSummary areaId={areaId} eventIds={s.events.map((e) => e.id)} />
       <h3 className="mb-1 text-xs font-semibold uppercase text-slate-400">{t("safety.recent")}</h3>
       {s.events.length === 0 ? (
         <p className="mb-3 text-sm text-slate-400">{t("safety.noEvents")}</p>

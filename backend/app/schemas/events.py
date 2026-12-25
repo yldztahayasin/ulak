@@ -38,6 +38,7 @@ class EventListItem(ORMModel):
     subcategory_id: int | None
     status: EventStatus
     event_date: date | None
+    event_date_precision: str | None = None  # day | month | year: a year-only date is stored as 1 January
     published_at: datetime | None
     location_precision: LocationPrecision
     source_count: int
@@ -59,7 +60,6 @@ class EventListItem(ORMModel):
 
 class EventDetail(EventListItem):
     event_date_end: date | None
-    event_date_precision: str | None
     geo_scope: GeoScope | None
     summary_tr: str | None
     summary_en: str | None
